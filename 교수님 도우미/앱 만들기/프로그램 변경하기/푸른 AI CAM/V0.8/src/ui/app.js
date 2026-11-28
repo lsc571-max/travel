@@ -172,6 +172,14 @@
       }
     };
   }
+  // [V0.8] 시작 비밀번호로 잠긴 동안에는 앱 단축키(되돌리기·삭제·도움말·관리자 등)를 모두 막음. 이 리스너가 가장 먼저 등록되어 다른 키 처리보다 앞섬
+  const isLocked = () => document.body.classList.contains('locked');
+  document.addEventListener('keydown', e => {
+    if (!isLocked()) return;
+    e.stopImmediatePropagation();
+    const inLock = e.target && e.target.closest && e.target.closest('#lockDlg');
+    if (e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key) || !inLock) { if (!(inLock && (e.ctrlKey || e.metaKey) && /^[acvx]$/i.test(e.key))) e.preventDefault(); } // 잠금 창 안의 글자 입력·Tab·Enter·붙여넣기만 허용
+  }, true);
   // change 처리는 포커스 이동(Tab) 이후 실행하여 다음 입력칸 포커스를 유지
   document.addEventListener('change', e => { const el = e.target, k = el && el.dataset && el.dataset.k; if (k && binds.has(k)) { const fn = binds.get(k); setTimeout(() => fn(el), 0); } });
   document.addEventListener('click', e => { const sm = e.target.closest && e.target.closest('summary'), d = sm && sm.parentElement; if (!d || !d.dataset || !d.dataset.sec) return; if (d.dataset.forced) { e.preventDefault(); return; } S.openSec[d.dataset.sec] = !d.open; delete S.keepOpen[d.dataset.sec]; }, true); // [V0.7] 사람이 누른 것만 기억 (처음부터 펼친 줄·오류로 펼친 줄은 기억하지 않음)
@@ -283,7 +291,7 @@
     renderTop(); renderTree(); renderProps(); renderVTools(); renderStatus(); renderBottom();
     if (S.vmode === '2d') drawView(); else update3D();
     if (S.dlgRefresh && $('#dlg').open) S.dlgRefresh();
-    if (ak) { const el = document.querySelector('[data-k="' + ak + '"]'); if (el) el.focus(); }
+    if (ak) { const el = document.querySelector('[data-k="' + ak + '"]'); if (el) { el.focus(); if (el.tagName === 'INPUT' && /^(number|text)$/.test(el.type) && el.select) el.select(); } } // 다시 그린 뒤 포커스 복원 + 값 전체 선택 (바로 치면 바꿔 쓰기)
   }
   function renderTop() {
     $('#verTag').textContent = C.VERSION;
@@ -1219,7 +1227,7 @@
     $('#status').innerHTML = h;
   }
   function openDrawer(tab) { S.bottomTab = tab; closeDock(); if (mobile()) S.mpanel = 'bottom'; else { if (!S.drawer && DENSE()) S.view.fitted = false; S.drawer = true; showRight(); } renderAll(); }
-  function toggleDrawer(tab) { if (mobile()) return openDrawer(tab); const was = S.drawer && dockMode() !== 'page'; closeDock(); if (was && S.bottomTab === tab) S.drawer = false; else { S.drawer = true; S.bottomTab = tab; showRight(); } if (was !== S.drawer && DENSE()) S.view.fitted = false; renderAll(); }
+  function toggleDrawer(tab) { if (mobile()) return openDrawer(tab); if (!DENSE() && layout().rh) return openDrawer(tab); const was = S.drawer && dockMode() !== 'page'; closeDock(); if (was && S.bottomTab === tab) S.drawer = false; else { S.drawer = true; S.bottomTab = tab; showRight(); } if (was !== S.drawer && DENSE()) S.view.fitted = false; renderAll(); }
 
   /* ---------------- 서랍: 검증 결과·G코드 ---------------- */
   function renderBottom() {
@@ -1752,7 +1760,8 @@
     if (keep) [...d.querySelectorAll('.dbody, .tblwrap')].forEach((x, i) => { if (keep[i] !== undefined) x.scrollTop = keep[i]; });
     const fresh = !d.open || d.dataset.page !== String(dock || title); d.dataset.page = String(dock || title); // 새로 연 화면인지 (다시 그리기와 구분)
     if (!d.open) { if (dock) d.show(); else d.showModal(); }
-    d.onclose = () => { if (d.open) return; if (!(opts && opts.second)) { S.dlgRefresh = null; S.dockPage = null; } if (opts && opts.onClose) opts.onClose(); if (dock) dockChanged(); };
+    d.onclose = () => { if (d.open) return; d.querySelectorAll('input[type=password]').forEach(i => { i.value = ''; }); if (!(opts && opts.second)) { S.dlgRefresh = null; S.dockPage = null; dockChanged(); } if (opts && opts.onClose) opts.onClose(); }; // 닫으면 비밀번호 입력값을 지우고, 오른쪽 패널은 속성으로
+    if (!dock && !(opts && opts.second)) syncDock(); // 오른쪽 화면을 보던 중 가운데 창이 뜨면 패널은 속성으로
     if (dock) { if (mobile()) S.mpanel = 'right'; showRight(); dockChanged(); if (fresh) { const h2 = d.querySelector('.dhead h2'); if (h2) { h2.tabIndex = -1; h2.focus({ preventScroll: true }); } } }
     return d;
   }
@@ -2290,6 +2299,8 @@
    * (백업 파일·프로젝트 파일·소스·로그에 들어가지 않음). 다른 사람이 실수로 열어 보는 것을 막는 용도이며 저장 데이터를 암호화하지는 않는다.
    */
   const LOCK_KEY = 'pcam.lock.v1', LOCK_SKIP = 'pcam.lock.skip', LOCK_ITER = 120000, LOCK_MIN = 4;
+  let lockBusy = false, lockTick = null;
+  const hasCrypto = () => !!(window.crypto && crypto.subtle && crypto.getRandomValues);
   const lockRec = () => { try { return JSON.parse(ST.lsGet(LOCK_KEY) || 'null'); } catch (e) { return null; } };
   const sessUnlocked = () => { try { return sessionStorage.getItem('pcam.unlocked') === '1'; } catch (e) { return false; } };
   const setSess = v => { try { if (v) sessionStorage.setItem('pcam.unlocked', '1'); else sessionStorage.removeItem('pcam.unlocked'); } catch (e) { /* 저장소 접근 불가 */ } };
@@ -2312,19 +2323,30 @@
       '<button type="submit" id="lockGo" class="primary"' + (left ? ' disabled' : '') + '>들어가기</button>' +
       '<details class="lk-forgot"><summary>비밀번호를 잊었어요</summary><p>비밀번호를 지우고 다시 만들 수 있습니다. 대신 안전을 위해 <b>모든 장비의 실가공 승인이 해제</b>됩니다 (프로젝트는 그대로 남습니다).</p><button type="button" id="lockReset" class="sm danger">비밀번호 지우기</button></details></form>';
     d.oncancel = e => e.preventDefault();
+    d.onclose = () => { if (isLocked()) showLock(); }; // 어떤 경로로든 닫히면 다시 띄움 (Esc 두 번 등)
     if (!d.open) d.showModal();
     const inp = $('#lockPw'); if (inp && !left) inp.focus();
-    if (left) setTimeout(() => { if (document.body.classList.contains('locked')) showLock(); }, left + 200);
+    clearInterval(lockTick);
+    if (left) lockTick = setInterval(() => { // 남은 시간을 1초마다 다시 보여 주고, 끝나면 입력을 다시 켬
+      const r2 = lockRec(), l2 = r2 ? Math.max(0, (r2.lockUntil || 0) - Date.now()) : 0, m = $('#lockMsg');
+      if (!isLocked()) return clearInterval(lockTick);
+      if (l2 <= 0) { clearInterval(lockTick); showLock(); } else if (m) m.textContent = '여러 번 틀려 잠시 잠겼습니다. 약 ' + Math.ceil(l2 / 1000) + '초 뒤에 다시 넣으세요.';
+    }, 1000);
     d.querySelector('form').onsubmit = async e => {
       e.preventDefault();
+      if (lockBusy) return; // 확인하는 동안 다시 누른 것은 무시 (연속 제출로 횟수 제한을 피하지 못하게)
       const rec = lockRec(); if (!rec) return unlockApp();
       if (Math.max(0, (rec.lockUntil || 0) - Date.now())) return showLock();
       const pw = $('#lockPw').value; if (!pw) return;
-      if (await checkLockPw(pw)) { rec.fails = 0; rec.lockUntil = 0; lsSet(LOCK_KEY, JSON.stringify(rec)); unlockApp(); return; }
-      rec.fails = (rec.fails || 0) + 1;
-      let m = '비밀번호가 틀렸습니다 (' + rec.fails + '/5).';
-      if (rec.fails >= 5) { rec.fails = 0; rec.lockUntil = Date.now() + 60000; m = ''; }
-      lsSet(LOCK_KEY, JSON.stringify(rec)); showLock(m);
+      lockBusy = true;
+      try {
+        if (!hasCrypto()) return showLock('이 주소에서는 비밀번호를 확인할 수 없습니다. PC 파일(file://)이나 https 주소로 여세요.');
+        if (await checkLockPw(pw)) { rec.fails = 0; rec.lockUntil = 0; lsSet(LOCK_KEY, JSON.stringify(rec)); unlockApp(); return; }
+        rec.fails = (rec.fails || 0) + 1;
+        let m = '비밀번호가 틀렸습니다 (' + rec.fails + '/5).';
+        if (rec.fails >= 5) { rec.fails = 0; rec.lockUntil = Date.now() + 60000; m = ''; }
+        lsSet(LOCK_KEY, JSON.stringify(rec)); showLock(m);
+      } catch (err) { showLock('비밀번호를 확인하지 못했습니다: ' + (err && err.message ? err.message : err)); } finally { lockBusy = false; }
     };
     $('#lockReset').onclick = () => {
       if (prompt('비밀번호를 지우려면 "지우기" 를 입력하세요.\n모든 장비의 실가공 승인이 해제됩니다.') !== '지우기') return;
@@ -2332,7 +2354,7 @@
       toast('시작 비밀번호를 지웠습니다. [설정]에서 다시 만들 수 있습니다.', 'warn');
     };
   }
-  function unlockApp() { setSess(true); document.body.classList.remove('locked'); const d = $('#lockDlg'); if (d.open) d.close(); d.innerHTML = ''; }
+  function unlockApp() { setSess(true); document.body.classList.remove('locked'); clearInterval(lockTick); const d = $('#lockDlg'); d.onclose = null; if (d.open) d.close(); d.innerHTML = ''; }
   function lockNow() { if (!lockRec()) return toast('먼저 시작 비밀번호를 만드세요.', 'err'); setSess(false); showLock(); }
   // 비밀번호 만들기·바꾸기 창 (가운데 창). first = 처음 실행 안내(나중에 하기 가능)
   const lpwErr = msg => { const m = $('#lpwMsg'); if (m) m.textContent = msg; else toast(msg, 'err'); beep(); }; // 가운데 창 안에 바로 표시 (알림은 창 뒤에 가려짐)
@@ -2343,7 +2365,7 @@
       (has ? '<label class="fld"><span>지금 비밀번호</span><input type="password" id="lpw0" autocomplete="current-password"></label>' : '') +
       '<div class="col" style="margin-top:8px"><label class="fld"><span>새 비밀번호 (' + LOCK_MIN + '자 이상)</span><input type="password" id="lpw1" autocomplete="new-password"></label>' +
       '<label class="fld"><span>한 번 더</span><input type="password" id="lpw2" autocomplete="new-password"></label></div>' +
-      '<p class="lk-msg" id="lpwMsg" role="alert"></p><p><small>비밀번호 원문은 저장하지 않습니다(이 브라우저에 해시만 저장, 백업 파일에 들어가지 않음). 다른 사람이 실수로 여는 것을 막는 간단한 잠금이며, PC 자체의 보안을 대신하지는 않습니다.</small></p>',
+      '<p class="lk-msg" id="lpwMsg" role="alert"></p><p><small>다른 사람이 실수로 앱을 여는 것을 막는 <b>간단한 잠금</b>입니다. 데이터를 암호화하지 않으므로 이 PC 를 쓸 수 있는 사람이 마음먹으면 볼 수 있습니다. PC 로그인 잠금을 함께 쓰세요. (비밀번호 원문은 저장하지 않고, 백업 파일에도 들어가지 않습니다.)</small></p>',
       u => (first ? u.btn('나중에', () => { try { localStorage.setItem(LOCK_SKIP, '1'); } catch (e) { /* 저장소 접근 불가 */ } closeDlg($('#dlg2')); }, '') : u.btn('취소', () => closeDlg($('#dlg2')), '')) +
         u.btn(has ? '바꾸기' : '만들기', async () => {
           const a = $('#lpw1').value, b2 = $('#lpw2').value;
@@ -2367,6 +2389,7 @@
   // 설정 화면의 시작 비밀번호 줄
   function lockSection(u) {
     const has = !!lockRec();
+    if (!has && !hasCrypto()) return '<div class="setrow"><div class="sr-t"><b>시작 비밀번호</b><small>이 주소에서는 쓸 수 없습니다. PC 파일(file://)이나 https 주소로 열면 만들 수 있습니다.</small></div></div>';
     return '<div class="setrow"><div class="sr-t"><b>시작 비밀번호</b><small>' + (has ? '켜짐 — 앱을 열 때 비밀번호를 묻습니다' : '꺼짐 — 누구나 바로 열 수 있습니다') + '</small></div><div class="row">' +
       (has ? u.btn('바꾸기', () => openLockSetup(false), '') + u.btn('지금 잠그기', () => lockNow(), '') + u.btn('끄기', () => openLockOff(), 'danger') : u.btn('비밀번호 만들기', () => openLockSetup(false), 'wide')) + '</div></div>';
   }
@@ -2620,7 +2643,7 @@
     applyTheme();
     if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); drawView(); });
     $('#projName').addEventListener('change', e => mutate(() => { P.name = e.target.value.slice(0, 60) || '프로젝트'; }));
-    const page = (name, fn) => () => { if (dockMode() === 'page' && DOCK_BTN[S.dockPage] === DOCK_BTN[name]) closeDlg(); else fn(); }; // 같은 버튼을 다시 누르면 속성으로
+    const page = (name, fn) => () => { if (!mobile() && layout().rh) { showRight(); if (!(dockMode() === 'page' && DOCK_BTN[S.dockPage] === DOCK_BTN[name])) fn(); return; } if (dockMode() === 'page' && DOCK_BTN[S.dockPage] === DOCK_BTN[name]) closeDlg(); else fn(); }; // 같은 버튼을 다시 누르면 속성으로
     $('#btnProjects').onclick = page('proj', openProjects);
     $('#railProps').onclick = showProps; $('#railCheck').onclick = () => toggleDrawer('check'); $('#railCode').onclick = () => toggleDrawer('code');
     $('#btnTools').onclick = page('tools', openTools);
@@ -2642,7 +2665,8 @@
     document.querySelectorAll('#mnav button').forEach(b => b.onclick = () => { closeDock(); S.mpanel = b.dataset.m; renderAll(); });
     document.addEventListener('keydown', e => {
       const tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select';
-      const dlg = document.querySelector('dialog[open]:not(.docked)'); // 오른쪽 패널에 띄운 화면은 단축키를 막지 않음
+      // 가운데 창이 떠 있으면 편집 단축키를 막음. 오른쪽 패널 화면(장비·공구 등)이 떠 있을 때는 포커스가 왼쪽 목록·가운데 화면에 있을 때만 허용 (공구 삭제로 착각하지 않게)
+      const dlg = document.querySelector('dialog[open]:not(.docked)') || (dockMode() === 'page' && !(e.target.closest && e.target.closest('#left, #view')) ? $('#dlg') : null);
       if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
       else if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
       else if (!typing && !dlg && (e.key === 'Delete' || e.key === 'Backspace') && S.sel.hid && S.vmode === '2d' && !e.target.closest('#tree')) { e.preventDefault(); deleteSelectedHole(); }
@@ -2684,7 +2708,7 @@
     // [V0.8] 시작 비밀번호: 있으면 잠금 화면, 없으면 처음 한 번 만들지 물어봄
     let skip = false; try { skip = localStorage.getItem(LOCK_SKIP) === '1'; } catch (e) { /* 저장소 접근 불가 */ }
     if (lockRec()) { if (!sessUnlocked()) showLock(); }
-    else if (!skip && window.crypto && crypto.subtle) lockPromptTimer = setTimeout(() => openLockSetup(true), 300);
+    else if (!skip && hasCrypto()) lockPromptTimer = setTimeout(() => openLockSetup(true), 300);
   }
   let lockPromptTimer = null;
   window.addEventListener('DOMContentLoaded', init);

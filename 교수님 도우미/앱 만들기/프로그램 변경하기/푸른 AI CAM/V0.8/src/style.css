@@ -915,3 +915,6 @@ dialog.narrow{width:min(420px,92vw)}
   .drow .more,dialog.docked .dhead .gear{min-width:44px;min-height:44px;width:44px;height:44px}
   .setrow .row button{min-height:44px}
 }
+/* G코드: 도구 줄은 고정, 코드만 스크롤 */
+#right #bottomBody>.codewrap{flex:1 1 0;min-height:0;height:auto}
+#right #bottomBody:has(.codewrap){overflow:hidden}

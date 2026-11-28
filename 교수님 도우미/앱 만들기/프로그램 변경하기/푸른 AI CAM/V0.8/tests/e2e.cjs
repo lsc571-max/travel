@@ -858,6 +858,38 @@ function serve() {
     ok('[V0.8] 모두 펼쳐 보기: 검증은 아래 서랍(속성과 함께 보임), 장비·공구는 가운데 창(공구 표)', dn.app === 'app' && dn.open && dn.props && s.modal && (await pa.locator('#dlg table.tbl').count()) > 0, JSON.stringify([dn, s]));
     await pa.click('#dlg .dhead button[aria-label="닫기"]'); await sleep(150);
     await pa.evaluate(() => window.__PCAM_UI__.setDense(false)); await sleep(200);
+    // [독립 검증 반영]
+    await pa.click('#btnTools'); await sleep(250); await pa.click('#btnDownload'); await sleep(300);
+    await pa.click('#dlg .dhead button[aria-label="닫기"]'); await sleep(300);
+    s = await st8();
+    ok('[V0.8] 오른쪽 화면을 보다가 NC 저장 창을 열고 닫으면 속성 화면으로 (빈 패널 아님)', s.dock === 'props' && s.on === 'railProps' && await pa.locator('#rightBody').isVisible(), JSON.stringify(s));
+    await pa.click('#btnTools'); await sleep(250); await pa.click('#dlg .tabs3 button:has-text("공구")'); await sleep(200);
+    const ngd = await pa.evaluate(() => window.__PCAM_UI__.P.groups.length); let asked = false; pa.once('dialog', () => { asked = true; });
+    await pa.locator('#dlg .drow.tool').first().focus(); await pa.keyboard.press('Delete'); await sleep(250);
+    ok('[V0.8] 장비·공구 화면에서 Delete 를 눌러도 왼쪽에서 고른 가공이 지워지지 않음', !asked && (await pa.evaluate(() => window.__PCAM_UI__.P.groups.length)) === ngd);
+    await pa.keyboard.press('Escape'); await sleep(250);
+    ok('[V0.8] Esc → 오른쪽 화면을 닫고 속성으로, 포커스는 누른 아이콘으로', (await st8()).dock === 'props' && await pa.evaluate(() => document.activeElement && document.activeElement.id === 'btnTools'));
+    await pa.click('#btnHelp'); await sleep(200); await pa.click('#togR'); await sleep(200); await pa.click('#btnHelp'); await sleep(250);
+    ok('[V0.8] 패널을 숨긴 채 켜져 있던 아이콘을 누르면 패널이 다시 나타남 (닫히지 않음)', await pa.locator('#right').isVisible() && (await st8()).title === '도움말');
+    await pa.locator('#helpQ').pressSequentially('날장', { delay: 20 }); await sleep(200);
+    ok('[V0.8] 도움말 낱말 찾기: 치는 대로 결과 (Enter 없이), 입력칸 포커스 유지', /날장/.test(await pa.textContent('#helpRes')) && await pa.evaluate(() => document.activeElement && document.activeElement.id === 'helpQ'));
+    await pa.click('#btnSettings'); await sleep(250);
+    ok('[V0.8] 낱말을 친 뒤 다른 아이콘을 한 번만 눌러도 이동', (await st8()).title === '설정');
+    await pa.click('#railCode'); await sleep(250); await pa.click('#bottomBody button:has-text("직접 수정")'); await sleep(300);
+    const cg = await pa.evaluate(() => { const t = document.querySelector('#ncText'), b = document.querySelector('#bottomBody'), bar = document.querySelector('#bottomBody .codebar').getBoundingClientRect(), br = b.getBoundingClientRect(); t.scrollTop = 5000; b.scrollTop = 5000; const bar2 = document.querySelector('#bottomBody .codebar').getBoundingClientRect(); return { tH: Math.round(t.getBoundingClientRect().height), bH: Math.round(br.height), inner: t.scrollTop > 100, barVis: bar2.top >= br.top - 1 && bar2.bottom <= br.bottom + 1, txt: document.querySelector('#bottomBody .codebar').textContent, dot: !document.querySelector('#railCodeDot').hidden }; });
+    ok('[V0.8] G코드 직접 수정: 코드만 스크롤되고 "수정됨 · 재검증 필요"와 [수정본 재검증]은 계속 보임, 아이콘에 주황 점', cg.tH < cg.bH && cg.inner && cg.barVis && /재검증 필요/.test(cg.txt) && /수정본 재검증/.test(cg.txt) && cg.dot, JSON.stringify(cg));
+    await pa.click('#bottomBody button:has-text("다시 생성")'); await sleep(300);
+    // 패널을 넓게 끌어도 가운데 도구 막대가 겹치지 않음
+    await pa.click('#railProps'); await sleep(200);
+    const sp = await pa.locator('#splitR').boundingBox();
+    await pa.mouse.move(sp.x + 5, sp.y + 300); await pa.mouse.down(); await pa.mouse.move(sp.x - 320, sp.y + 300, { steps: 8 }); await pa.mouse.up(); await sleep(400);
+    const ov = await pa.evaluate(() => { const v = document.querySelector('#view').getBoundingClientRect(), els = [...document.querySelectorAll('#view .vhead .vtabs, #vtools > button, #vtools > details, #view .vhead .paneltog')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.getBoundingClientRect()); let overlap = 0, out = 0; els.forEach((a, i) => { if (a.left < v.left - 1 || a.right > v.right + 1) out++; els.forEach((b, j) => { if (j > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlap++; }); }); return { w: Math.round(v.width), right: Math.round(document.querySelector('#right').getBoundingClientRect().width), overlap, out, vn: document.querySelector('#view').className }; });
+    ok('[V0.8] 오른쪽 패널을 680px 로 넓혀도 가운데 도구 막대가 겹치거나 잘리지 않음', ov.right >= 660 && ov.overlap === 0 && ov.out === 0, JSON.stringify(ov));
+    await pa.dblclick('#splitR'); await sleep(200);
+    await pa.setViewportSize({ width: 1024, height: 768 }); await sleep(400);
+    const nw = await pa.evaluate(() => { const v = document.querySelector('#view').getBoundingClientRect(), els = [...document.querySelectorAll('#vtools > button, #vtools > details, #view .vhead .paneltog')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.getBoundingClientRect()); return { w: Math.round(v.width), out: els.filter(a => a.left < v.left - 1 || a.right > v.right + 1).length, hs: document.documentElement.scrollWidth > innerWidth + 1, saved: window.__PCAM_UI__.DB.settings.layout.wr }; });
+    ok('[V0.8] 1024 폭: 가운데 화면 340px 이상, 도구가 화면 밖으로 나가지 않음 (저장된 패널 폭은 그대로)', nw.w >= 338 && nw.out === 0 && !nw.hs && nw.saved === 384, JSON.stringify(nw));
+    await pa.setViewportSize({ width: 1440, height: 900 }); await sleep(300);
     ok('[V0.8] 오른쪽 패널 화면 오류 없음', ea.length === 0, ea.join('|'));
     if (SHOT) { await pa.click('#btnTools'); await sleep(200); await pa.screenshot({ path: path.join(SHOT, 'e2e-9-v08-dock.png') }); }
     await c10.close();
@@ -872,6 +904,7 @@ function serve() {
     ok('[V0.8] 너무 짧은 비밀번호는 거절', await pl.locator('#dlg2[open]').count() === 1 && !(await pl.evaluate(() => localStorage.getItem('pcam.lock.v1'))));
     await pl.fill('#lpw1', 'cam2026'); await pl.fill('#lpw2', 'cam2026'); await pl.click('#dlg2 .dfoot button.primary'); await sleep(900);
     const stored = await pl.evaluate(() => { const all = JSON.stringify(Object.assign({}, localStorage)), r = JSON.parse(localStorage.getItem('pcam.lock.v1')); return { keys: Object.keys(r).sort().join(','), plain: all.includes('cam2026'), inDb: (localStorage.getItem('pcam.db.v1') || '').includes('"hash"') && (localStorage.getItem('pcam.db.v1') || '').includes(r.hash) }; });
+    ok('[V0.8] 창을 닫으면 비밀번호 입력값이 화면 안에도 남지 않음', await pl.evaluate(() => [...document.querySelectorAll('input[type=password]')].every(i => i.value === '')));
     ok('[V0.8] 비밀번호 원문은 저장하지 않음 (해시·소금만, 프로젝트 저장 데이터와 분리)', stored.keys === 'fails,hash,iter,lockUntil,salt,v' && !stored.plain && !stored.inDb, JSON.stringify(stored));
     const dlb = pl.waitForEvent('download'); await pl.click('#btnSettings'); await sleep(200); await pl.click('#dlg button.wide.primary:has-text("전체 백업")'); const bk = await dlb;
     const bkTxt = fs.readFileSync(await bk.path(), 'utf8');
@@ -890,7 +923,17 @@ function serve() {
     ok('[V0.8] 같은 탭에서 새로 고침은 다시 묻지 않음', await pl2.evaluate(() => !document.body.classList.contains('locked')));
     await pl2.click('#btnSettings'); await sleep(200); await pl2.click('#dlg .setrow button:has-text("지금 잠그기")'); await sleep(300);
     ok('[V0.8] [지금 잠그기] → 바로 잠금', await pl2.evaluate(() => document.body.classList.contains('locked')));
-    for (let i = 0; i < 5; i++) { await pl2.fill('#lockPw', 'x' + i).catch(() => { }); await pl2.click('#lockGo').catch(() => { }); await sleep(450); }
+    const g0 = await pl2.evaluate(() => window.__PCAM_UI__.P.stock.sx);
+    await pl2.evaluate(() => { const U = window.__PCAM_UI__; U.mutate(() => { U.P.stock.sx = 222; }); });
+    await pl2.focus('#lockPw'); await pl2.keyboard.press('Alt+Shift+A'); await sleep(250); await pl2.keyboard.press('Control+z'); await sleep(200); await pl2.keyboard.press('F1'); await sleep(200);
+    await pl2.focus('#lockGo'); await pl2.keyboard.press('Control+z'); await pl2.keyboard.press('Delete'); await sleep(200);
+    ok('[V0.8] 잠긴 동안 앱 단축키(관리자 Alt+Shift+A · Ctrl+Z · F1 · Delete)가 동작하지 않음', await pl2.evaluate(() => !document.querySelector('#dlg').open && !document.querySelector('#dlg2').open && window.__PCAM_UI__.P.stock.sx === 222 && document.body.classList.contains('locked')));
+    await pl2.keyboard.press('Escape'); await sleep(150); await pl2.keyboard.press('Escape'); await sleep(150); await pl2.keyboard.press('Escape'); await sleep(250);
+    ok('[V0.8] Esc 를 여러 번 눌러도 잠금 창이 사라지지 않음', await pl2.evaluate(() => document.querySelector('#lockDlg').open && document.body.classList.contains('locked') && !!document.querySelector('#lockPw')));
+    await pl2.evaluate(g => { const U = window.__PCAM_UI__; U.mutate(() => { U.P.stock.sx = g; }); }, g0);
+    await pl2.evaluate(() => { const f = document.querySelector('#lockDlg form'); document.querySelector('#lockPw').value = 'zz'; for (let i = 0; i < 12; i++) f.dispatchEvent(new Event('submit', { cancelable: true })); }); await sleep(900);
+    ok('[V0.8] 연속으로 눌러도 한 번만 확인 (횟수 제한을 건너뛰지 못함)', (await pl2.evaluate(() => JSON.parse(localStorage.getItem('pcam.lock.v1')).fails)) === 1);
+    for (let i = 0; i < 4; i++) { await pl2.fill('#lockPw', 'x' + i).catch(() => { }); await pl2.click('#lockGo').catch(() => { }); await sleep(450); }
     ok('[V0.8] 5번 틀리면 잠시 잠김 (입력 막힘)', await pl2.evaluate(() => document.querySelector('#lockPw').disabled && /잠겼습니다/.test(document.querySelector('#lockMsg').textContent)));
     await pl2.click('.lk-forgot summary'); await sleep(100); await pl2.click('#lockReset'); await sleep(500);
     ok('[V0.8] [비밀번호를 잊었어요] → 지우기: 잠금 해제 · 실가공 승인 해제 · 프로젝트는 그대로', await pl2.evaluate(() => !document.body.classList.contains('locked') && !localStorage.getItem('pcam.lock.v1') && window.__PCAM_UI__.P.groups.length === 2 && window.__PCAM_UI__.DB.machines.every(m => !m.approvals.length)));
