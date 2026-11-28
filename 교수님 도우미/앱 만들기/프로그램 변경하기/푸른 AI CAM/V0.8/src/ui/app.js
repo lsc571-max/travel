@@ -305,6 +305,7 @@
     bd.className = 'badge ' + (ne ? 'err' : (c.w + c.nw ? 'warn' : 'ok'));
     bd.textContent = ne ? ne : (c.w + c.nw ? c.w + c.nw : '✓');
     const rb = $('#railBadge'); rb.className = bd.className; rb.textContent = bd.textContent; // [V0.8] 오른쪽 아이콘 줄의 검증 배지
+    $('#drawerIcon').innerHTML = ico(S.bottomTab === 'code' ? 'i-r-code' : 'i-r-check'); $('#drawerTitle').textContent = S.bottomTab === 'code' ? 'G코드' : '검증 결과';
     $('#railCodeDot').hidden = !(S.nc.edited && !S.nc.editVerify); // 손으로 고친 NC 가 재검증 전이면 주황 점
   }
 
@@ -517,13 +518,20 @@
   }
   /* ---------- [V0.5] 패널 크기 조절·접기 ---------- */
   const RAIL_W_OF = () => { const r = document.getElementById('rail'); return r ? r.getBoundingClientRect().width : 0; }; // 오른쪽 아이콘 줄 폭 (style.css 의 --rw 와 같게)
+  const MIN_VIEW = 340; // 가운데 2D·3D 화면이 지킬 최소 폭
   const LAYOUT0 = { wl: 288, wr: 384, hd: 0.4, lh: false, rh: false, sw: false };
   function layout() { return Object.assign({}, LAYOUT0, DB.settings.layout || {}); }
   function applyLayout() {
     const L = layout(), app = $('#app');
     // 숨긴 패널은 폭 0 (인라인 값이 클래스보다 우선하므로 여기서 0 으로)
-    const wide = S.dockW ? Math.max(L.wr, Math.min(S.dockW, window.innerWidth - (L.lh ? 0 : L.wl) - RAIL_W_OF() - 380)) : L.wr; // 넓은 화면(공구표·작업지시서)은 잠시 넓게, 가운데 화면은 380px 이상 남김
-    app.style.setProperty('--wl', (L.lh ? 0 : L.wl) + 'px'); app.style.setProperty('--wr', (L.rh ? 0 : Math.max(L.wr, wide)) + 'px'); app.style.setProperty('--hd', Math.round(L.hd * 100) + 'vh');
+    let wl = L.lh ? 0 : L.wl, wr = L.rh ? 0 : Math.max(L.wr, S.dockW || 0);
+    // [V0.8] 가운데 화면은 MIN_VIEW 이상 남김: 창이 좁으면 오른쪽 → 왼쪽 순으로 줄여서 보여 줌 (저장된 폭은 그대로 둠)
+    if (!mobile()) {
+      let over = wl + wr + MIN_VIEW - (window.innerWidth - RAIL_W_OF());
+      if (over > 0 && wr) { const cut = Math.min(over, Math.max(0, wr - 280)); wr -= cut; over -= cut; }
+      if (over > 0 && wl) { const cut = Math.min(over, Math.max(0, wl - 200)); wl -= cut; }
+    }
+    app.style.setProperty('--wl', wl + 'px'); app.style.setProperty('--wr', wr + 'px'); app.style.setProperty('--hd', Math.round(L.hd * 100) + 'vh');
     app.classList.toggle('lhide', !!L.lh); app.classList.toggle('rhide', !!L.rh); app.classList.toggle('swap', !!L.sw);
     $('#togSwap').classList.toggle('on', !!L.sw); $('#togSwap').setAttribute('aria-pressed', !!L.sw);
     $('#togL').classList.toggle('on', !!L.lh); $('#togR').classList.toggle('on', !!L.rh);
@@ -1446,7 +1454,7 @@
       }, 'sm') + '</div>';
       h += '<div class="tblwrap"><table class="tbl"><tr><th>일시</th><th>종류</th><th>프로젝트 · 파일</th><th>NC 해시</th><th>결과·메모</th></tr>' + (rs.length ? rs.slice(0, 200).map(r => '<tr><td><small>' + esc(r.at) + '</small></td><td>' + (r.kind === 'save' ? 'NC 저장' + (r.test ? ' <span class="pill warn">TEST</span>' : '') : '작업 결과') + '</td><td>' + esc(r.project) + '<br><small>' + esc(r.file || '') + '</small></td><td><code>' + esc(r.hash) + '</code></td><td>' + esc(r.result || '') + (r.by ? ' <small>· ' + esc(r.by) + '</small>' : '') + (r.note ? '<br><small>' + esc(r.note) + '</small>' : '') + '</td></tr>').join('') : '<tr><td colspan="5"><small>아직 기록이 없습니다.</small></td></tr>') + '</table></div>';
       return h;
-    }, u => u.btn('닫기', () => closeDlg(), 'primary'), { dock: 'rec' });
+    }, DENSE() ? u => u.btn('닫기', () => closeDlg(), 'primary') : null, { dock: 'rec' });
   }
 
   /* ---------------- 가운데: 2D/3D 도구 ---------------- */
@@ -1469,7 +1477,7 @@
     const stepOpts = [[0, '전체 경로']].concat((S.V.plan.steps || []).map(s => [s.idx, s.idx + '. ' + C.OP_TYPES[s.type].label + ' T' + s.toolNo + ' (' + s.holes.length + ')']));
     if (S.pathStep > S.V.plan.steps.length) S.pathStep = 0;
     const bSel = u.btn('선택', () => setMode('select'), 'sm' + (S.mode === 'select' ? ' on' : ''), 'title="선택·이동 (빈 곳 드래그 = 화면 이동)"');
-    const bAdd = u.btn(ico('i-plus') + '위치 추가', () => setMode('add'), 'sm' + (S.mode === 'add' ? ' on' : ''), 'title="클릭/터치한 위치에 구멍·포켓 추가"');
+    const bAdd = u.btn(ico('i-plus') + '<span class="albl">위치 추가</span>', () => setMode('add'), 'sm' + (S.mode === 'add' ? ' on' : ''), 'title="클릭/터치한 위치에 구멍·포켓 추가"');
     const bClamp = u.btn('클램프', () => { S.openSec.vpop = false; setMode(!dense && S.mode === 'clamp' ? 'select' : 'clamp'); }, 'sm' + (S.mode === 'clamp' ? ' on' : ''), 'title="드래그하여 클램프 영역 추가"');
     const bDel = u.btn(ico('i-x'), () => deleteSelectedHole(), 'sm', 'title="선택한 위치 삭제 (Delete)" aria-label="선택한 위치 삭제" ' + (S.sel.hid ? '' : 'disabled'));
     const bZoom = u.btn('－', () => zoom(0.8), 'sm', 'title="축소" aria-label="축소"') + u.btn('＋', () => zoom(1.25), 'sm', 'title="확대" aria-label="확대"');
@@ -1483,8 +1491,8 @@
       u.check(S.showNC, v => { S.showNC = v; drawView(); }, 'NC 해석 결과 겹쳐 보기');
     $('#vtools').innerHTML = dense
       ? bSel + bAdd + bClamp + bDel + '<span class="sep"></span><span class="bgrp">' + bZoom + bFit + '</span><span class="sep"></span>' + bSec + '<span class="sep"></span>' + selStep + popMenu('vpop', '표시 ▾', '표시 옵션', disp)
-      : bSel + bAdd + (S.mode === 'clamp' ? bClamp : '') + (S.sel.hid ? bDel : '') + '<span class="sep"></span>' + bFit + bSec +
-        popMenu('vpop', ico('i-more'), '더 보기: 클램프 · 확대/축소 · 공정 순서 · 격자·스냅', '<div class="row">' + (S.mode === 'clamp' ? '' : bClamp) + '<span class="bgrp">' + bZoom + '</span></div>' + u.fld('순서를 표시할 공정', selStep) + disp);
+      : bSel + bAdd + (S.mode === 'clamp' ? bClamp : '') + (S.sel.hid ? bDel : '') + (S.vn === 2 ? '' : '<span class="sep"></span>' + bFit + bSec) +
+        popMenu('vpop', ico('i-more'), '더 보기: ' + (S.vn === 2 ? '맞춤 · 단면도 · ' : '') + '클램프 · 확대/축소 · 공정 순서 · 격자·스냅', (S.vn === 2 ? '<div class="row">' + bFit + bSec + '</div>' : '') + '<div class="row">' + (S.mode === 'clamp' ? '' : bClamp) + '<span class="bgrp">' + bZoom + '</span></div>' + u.fld('순서를 표시할 공정', selStep) + disp);
     const g = curGroup();
     const hint = { select: dense ? '클릭=선택 · 드래그=이동 · □ 손잡이 끌기=크기 조절 · 빈 곳 드래그=화면 이동 · 휠/두 손가락=확대' : '', add: g ? '클릭/터치 위치에 [' + g.name + '] 추가' : '먼저 왼쪽 목록에서 가공을 선택하세요', clamp: '드래그하여 클램프 영역 지정 (높이 기본 30mm) — 끝나면 [선택]' };
     const vh = $('#viewHint'); vh.textContent = hint[S.mode]; vh.hidden = !hint[S.mode];
@@ -1604,6 +1612,9 @@
     c.addEventListener('pointerleave', () => { $('#cursorPos').textContent = ''; S.cursorW = null; });
     window.addEventListener('resize', () => { if (S.vmode === '2d') drawView(); });
     if (window.ResizeObserver) new ResizeObserver(() => { if (S.vmode === '2d') drawView(); }).observe($('#canvasWrap'));
+    // [V0.8] 가운데 화면 폭에 맞춰 도구 막대를 줄임: 좁으면 탭 이름을 줄이고(vn1), 더 좁으면 맞춤·단면도를 ⋯ 안으로(vn2)
+    if (window.ResizeObserver) new ResizeObserver(() => { const w = $('#view').clientWidth, lv = mobile() || !w ? 0 : w < 480 ? 2 : w < 640 ? 1 : 0; if (lv !== S.vn) { S.vn = lv; $('#view').classList.toggle('vn1', lv >= 1); $('#view').classList.toggle('vn2', lv >= 2); renderVTools(); } }).observe($('#view'));
+    window.addEventListener('resize', () => applyLayout());
   }
 
   /* ---------------- 3D 시뮬레이션 ---------------- */
@@ -1730,7 +1741,7 @@
       S.dockPage = dock; if (dock) S.drawer = false;
     }
     if (!(opts && opts.second)) S.dlgRefresh = opts && opts.refresh ? opts.refresh : null;
-    d.dataset.admin = '';
+    d.dataset.admin = ''; d.classList.toggle('narrow', !!(opts && opts.narrow));
     const sc = opts && opts.second ? 'd2' : 'd1';
     // 다시 그릴 때 스크롤 위치 유지
     const keep = d.open ? [...d.querySelectorAll('.dbody, .tblwrap')].map(x => x.scrollTop) : null;
@@ -1739,15 +1750,16 @@
     const back = dock === 'rec' || dock === 'ver' ? u.btn('‹ 설정', () => openSettings(), 'sm backbtn', 'title="설정으로 돌아가기"') : '';
     d.querySelector('div').innerHTML = '<div class="dhead">' + (dock ? back + '<span class="tile dk">' + ico(DOCK_ICON[dock] || 'i-r-set') + '</span>' : '') + extra + '<h2>' + esc(title) + '</h2>' + u.btn(ico('i-x'), () => closeDlg(d), 'ibtn sm', 'aria-label="닫기"' + (dock ? ' title="닫고 속성으로 돌아가기"' : '')) + '</div><div class="dbody">' + (typeof body === 'function' ? body(u) : body) + '</div>' + (foot ? '<div class="dfoot">' + foot(u) + '</div>' : '');
     if (keep) [...d.querySelectorAll('.dbody, .tblwrap')].forEach((x, i) => { if (keep[i] !== undefined) x.scrollTop = keep[i]; });
+    const fresh = !d.open || d.dataset.page !== String(dock || title); d.dataset.page = String(dock || title); // 새로 연 화면인지 (다시 그리기와 구분)
     if (!d.open) { if (dock) d.show(); else d.showModal(); }
     d.onclose = () => { if (d.open) return; if (!(opts && opts.second)) { S.dlgRefresh = null; S.dockPage = null; } if (opts && opts.onClose) opts.onClose(); if (dock) dockChanged(); };
-    if (dock) { if (mobile()) S.mpanel = 'right'; showRight(); dockChanged(); }
+    if (dock) { if (mobile()) S.mpanel = 'right'; showRight(); dockChanged(); if (fresh) { const h2 = d.querySelector('.dhead h2'); if (h2) { h2.tabIndex = -1; h2.focus({ preventScroll: true }); } } }
     return d;
   }
   function closeDlg(d) { (d || $('#dlg')).close(); }
   const modalOpen = () => { const d = $('#dlg'); return d.open && !d.classList.contains('docked'); };
   /* ---------- [V0.8] 오른쪽 패널(도킹): 속성 / 검증·G코드 / 프로젝트·장비·공구… 화면 중 하나 ---------- */
-  const DOCK_W = { rec: 560 }; // 넓은 표가 있는 화면은 패널을 잠시 넓힘 (속성으로 돌아오면 원래 폭)
+  const DOCK_W = {}; // (화면별로 패널을 잠시 넓힐 폭 — 지금은 쓰지 않음: 화면이 갑자기 넓어지지 않게) // 넓은 표가 있는 화면은 패널을 잠시 넓힘 (속성으로 돌아오면 원래 폭)
   const DOCK_ICON = { proj: 'i-r-proj', tools: 'i-r-tools', sheet: 'i-r-sheet', share: 'i-r-share', help: 'i-r-help', set: 'i-r-set', rec: 'i-r-set', ver: 'i-r-set' };
   const DOCK_BTN = { proj: 'btnProjects', tools: 'btnTools', sheet: 'btnSheet', share: 'btnShare', help: 'btnHelp', set: 'btnSettings', rec: 'btnSettings', ver: 'btnSettings' };
   function dockMode() {
@@ -1765,7 +1777,7 @@
     if (dense && b.parentElement.id !== 'app') $('#app').insertBefore(b, $('#status')); else if (!dense && b.parentElement !== right) right.appendChild(b);
     const m = dockMode(); right.dataset.dock = m;
     const act = m === 'page' ? DOCK_BTN[S.dockPage] : m === 'drawer' ? (S.bottomTab === 'code' ? 'railCode' : 'railCheck') : dense && S.drawer ? (S.bottomTab === 'code' ? 'railCode' : 'railCheck') : 'railProps';
-    document.querySelectorAll('#rail .rbtn').forEach(x => { const on = x.id === act || (dense && x.id === 'railProps'); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    document.querySelectorAll('#rail .rbtn').forEach(x => { const on = x.id === act && !(dense && act === 'railProps'); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
     const w = m === 'page' ? (DOCK_W[S.dockPage] || 0) : 0;
     $('#app').classList.toggle('dockwide', w > 0);
     if (w !== (S.dockW || 0)) { S.dockW = w; applyLayout(); S.view.fitted = false; if (S.vmode === '2d' && P) requestAnimationFrame(() => drawView()); }
@@ -1822,7 +1834,7 @@
       u.btn(ico('i-more'), (e, b) => { const r = b.getBoundingClientRect(); machineMenu(m, Math.max(8, r.right - 200), r.bottom + 4); }, 'ibtn more', 'title="새 장비·복제·삭제" aria-label="장비 메뉴" aria-haspopup="menu"') + '</div>' +
       '<div class="apprline">' + approvalHTML(m) + '</div>';
     h += '<div class="seg tabs3" role="tablist">' + [['machine', '장비'], ['tools', '공구 ' + m.tools.length], ['bundle', '공정 묶음 ' + DB.bundles.length]].map(t => u.btn(t[1], () => { S.toolsTab = t[0]; openTools(); }, tab === t[0] ? 'on' : '', 'role="tab" aria-selected="' + (tab === t[0]) + '"')).join('') + '</div>';
-    return h + (tab === 'tools' ? toolListPage(u, m) : tab === 'bundle' ? bundleBody(u) : machinePage(u, m));
+    return h + (tab === 'tools' ? toolListPage(u, m) : tab === 'bundle' ? wideBtn(u, ico('i-plus') + '새 묶음', () => dbChange(() => { const n = C.normalizeBundle({ name: '새 공정 묶음', ops: [] }); DB.bundles.push(n); S.bundleSel = n.id; }), 'primary') + bundleBody(u) : machinePage(u, m));
   }
   function machinePage(u, m) {
     const dm = fn => revokeOnChange(m, fn), db = fn => v => dbChange(() => fn(v));
@@ -1860,7 +1872,7 @@
       const open = S.toolOpen === t.no, noStick = !(t.stick > 0);
       h += '<div class="drow tool' + (open ? ' sel' : '') + '" style="--k:' + (TOOL_BAND[t.type] || '#64748b') + '" role="button" tabindex="0" aria-expanded="' + open + '" data-tno="' + t.no + '" data-a="' + u.act(() => { S.toolOpen = open ? null : t.no; openTools(); }) + '">' +
         '<span class="tno">T' + String(t.no).padStart(2, '0') + '</span><span class="tx"><b>' + esc(C.TOOL_TYPES[t.type] || t.type) + ' Ø' + uf(t.dia) + (t.type === 'tap' ? ' × ' + uf(t.pitch) : '') + '</b><small>날장 ' + uf(t.flute) + (t.mat === 'CARBIDE' ? ' · 초경' : ' · HSS') + '</small></span>' +
-        (used.has(t.no) ? '<span class="tmark used" title="이 프로젝트에서 쓰는 공구">사용 중</span>' : '') + (noStick ? '<span class="tmark warn" title="돌출 길이를 넣지 않아 홀더 간섭 검사를 하지 않습니다 (눌러서 입력)">⚠</span>' : '') + ico('i-chev', 'car' + (open ? ' up' : '')) + '</div>';
+        (used.has(t.no) ? '<span class="tmark used" title="이 프로젝트에서 쓰는 공구">사용 중</span>' : '') + (noStick && used.has(t.no) ? '<span class="tmark warn" title="쓰는 공구인데 돌출 길이가 없어 홀더 간섭 검사를 하지 않습니다 (눌러서 입력)">⚠</span>' : '') + ico('i-chev', 'car' + (open ? ' up' : '')) + '</div>';
       if (open) {
         const spec = t.type === 'reamer' ? u.fld('안내부 길이 (mm)', u.num(t.lead, dm(v => { t.lead = Math.max(0.1, Math.min(5, v)); })), '리머 앞 모따기(안내부) 길이 — 공구 끝 깊이에 더해집니다')
           : t.type === 'boring' ? '' : t.type === 'tap' ? u.fld('피치 (mm)', u.num(t.pitch, dm(v => { t.pitch = v; })))
@@ -1893,7 +1905,7 @@
       '<dl class="sumlist"><dt>장비</dt><dd>' + esc(m.name) + '</dd><dt>소재</dt><dd>' + esc(C.MATERIALS[st.material] ? C.MATERIALS[st.material].label : st.material) + ' · ' + st.sx + ' × ' + st.sy + ' × ' + st.sz + '</dd>' +
       '<dt>원점</dt><dd>' + esc(C.ORIGIN_LABEL[st.origin]) + ' · ' + esc(set.wcs) + ' · 초기점 Z' + set.initialZ + '</dd><dt>NC 파일</dt><dd>' + (ds.ok ? esc(ncFileName(ds)) + (S.nc.hash ? ' · 해시 ' + esc(S.nc.hash) : '') : '-') + '</dd>' +
       '<dt>가공</dt><dd>' + (S.est ? '약 ' + fmtSec(S.est.total) + ' · ' : '') + '공구 ' + tools.size + '개 · 공정 ' + steps.length + '단계</dd></dl>';
-    h += acc('sh-prev', '종이 미리 보기', 'A4 · 배치도·좌표표·공구표·점검란', '<div class="sheetprev" id="sheetPrev">' + sheetHTML() + '</div><small>줄여서 보여 줍니다. 패널 경계를 끌어 넓히면 크게 보입니다.</small>', false);
+    h += acc('sh-prev', '종이 미리 보기', 'A4 · 배치도·좌표표·공구표·점검란', wideBtn(u, '크게 보기', () => openDlg('작업지시서 (크게 보기)', () => sheetHTML(), u2 => u2.btn(ico('i-print') + '인쇄', () => printSheet(), 'primary') + u2.btn('닫기', () => closeDlg($('#dlg2')), ''), { second: true }), '', 'id="sheetBig"') + '<div class="sheetprev" id="sheetPrev" style="margin-top:8px">' + sheetHTML() + '</div><small>줄여서 보여 줍니다. 글자를 읽으려면 [크게 보기]를 누르세요.</small>', false);
     h += '<p class="dnote">종이에는 배치도, 위치 좌표표, 공구표(돌출·H), 가공 순서, 확인 사항, 가공 전 점검·서명란이 들어갑니다.</p>';
     return h;
   }
@@ -1920,11 +1932,15 @@
     ['확인', '오른쪽 [검증]의 빨간 항목을 눌러 고치고, [3D 시뮬레이션]으로 처음부터 재생해 봅니다.'],
     ['NC 저장', '가공 전 점검을 체크하고 저장합니다. 처음 쓰는 장비·가공은 첫 가공 모드로 드라이런 → 싱글 블록 → 시편 순서로 확인하세요.']
   ];
+  function helpResHTML(q0) {
+    const q = (q0 || '').trim(); if (!q) return '';
+    const hit = GLOSS.filter(g => g[0].includes(q) || g[1].includes(q));
+    return '<div class="dsect">찾은 낱말 <small>' + hit.length + '개</small></div>' + (hit.length ? '<dl class="gloss1">' + hit.map(g => '<dt>' + esc(g[0]) + '</dt><dd>' + esc(g[1]) + '</dd>').join('') + '</dl>' : '<p class="dnote">찾는 낱말이 없습니다. 다른 말로 찾아 보세요.</p>');
+  }
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'helpQ') { S.helpQ = e.target.value; const r = $('#helpRes'); if (r) r.innerHTML = helpResHTML(S.helpQ); } }); // 치는 대로 결과 (화면을 다시 그리지 않음 → 다른 버튼 누르기가 씹히지 않음)
   function helpPage(u) {
-    const q = (S.helpQ || '').trim(), hit = q ? GLOSS.filter(g => g[0].includes(q) || g[1].includes(q)) : [];
     const dl = list => '<dl class="gloss1">' + list.map(g => '<dt>' + esc(g[0]) + '</dt><dd>' + esc(g[1]) + '</dd>').join('') + '</dl>';
-    let h = u.text(S.helpQ || '', v => { S.helpQ = v; openHelp(); }, 'id="helpQ" type="search" placeholder="낱말 찾기 (예: R점, 날장)" aria-label="낱말 찾기" style="width:100%"');
-    if (q) h += '<div class="dsect">찾은 낱말 <small>' + hit.length + '개</small></div>' + (hit.length ? dl(hit) : '<p class="dnote">찾는 낱말이 없습니다. 다른 말로 찾아 보세요.</p>');
+    let h = '<input type="search" id="helpQ" value="' + esc(S.helpQ || '') + '" placeholder="낱말 찾기 (예: R점, 날장)" aria-label="낱말 찾기" style="width:100%"><div id="helpRes" aria-live="polite">' + helpResHTML(S.helpQ) + '</div>';
     h += '<div class="dsect">처음 사용 순서 <small>눌러서 설명 보기</small></div><div class="howto2">' + HOWTO.map((s, i) => '<details><summary><span class="n">' + (i + 1) + '</span>' + esc(s[0]) + '</summary><p>' + esc(s[1]) + '</p></details>').join('') + '</div>';
     h += '<div class="dsect">안전 수칙</div><ul class="safety"><li>자동 검증·3D 시뮬레이션은 실제 가공 안전을 보장하지 않습니다.</li><li>장비에 넣기 전 H(공구 길이)·G54 값, 클램프 위치, 하부 여유를 확인하세요.</li><li>TEST 표시 NC 는 실장비 승인 전 파일입니다. 관리자가 가공 종류별로 승인해야 TEST 가 사라집니다.</li><li>가공 기록에 결과(정상·불량·충돌)를 남기면 같은 사고를 막을 수 있습니다.</li></ul>';
     h += acc('hp-gloss', '용어집', GLOSS.length + '개 낱말', dl(GLOSS), false);
@@ -2319,39 +2335,40 @@
   function unlockApp() { setSess(true); document.body.classList.remove('locked'); const d = $('#lockDlg'); if (d.open) d.close(); d.innerHTML = ''; }
   function lockNow() { if (!lockRec()) return toast('먼저 시작 비밀번호를 만드세요.', 'err'); setSess(false); showLock(); }
   // 비밀번호 만들기·바꾸기 창 (가운데 창). first = 처음 실행 안내(나중에 하기 가능)
+  const lpwErr = msg => { const m = $('#lpwMsg'); if (m) m.textContent = msg; else toast(msg, 'err'); beep(); }; // 가운데 창 안에 바로 표시 (알림은 창 뒤에 가려짐)
   function openLockSetup(first) {
     const has = !!lockRec();
     openDlg(has ? '시작 비밀번호 바꾸기' : '시작 비밀번호 만들기', () =>
       (first ? '<p>앱을 열 때 <b>비밀번호를 넣고 들어오도록</b> 잠글 수 있습니다. 지금 만들까요?</p>' : '') +
       (has ? '<label class="fld"><span>지금 비밀번호</span><input type="password" id="lpw0" autocomplete="current-password"></label>' : '') +
-      '<div class="grid2" style="margin-top:8px"><label class="fld"><span>새 비밀번호 (' + LOCK_MIN + '자 이상)</span><input type="password" id="lpw1" autocomplete="new-password"></label>' +
+      '<div class="col" style="margin-top:8px"><label class="fld"><span>새 비밀번호 (' + LOCK_MIN + '자 이상)</span><input type="password" id="lpw1" autocomplete="new-password"></label>' +
       '<label class="fld"><span>한 번 더</span><input type="password" id="lpw2" autocomplete="new-password"></label></div>' +
-      '<p><small>비밀번호 원문은 저장하지 않습니다(이 브라우저에 해시만 저장, 백업 파일에 들어가지 않음). 다른 사람이 실수로 여는 것을 막는 간단한 잠금이며, PC 자체의 보안을 대신하지는 않습니다.</small></p>',
+      '<p class="lk-msg" id="lpwMsg" role="alert"></p><p><small>비밀번호 원문은 저장하지 않습니다(이 브라우저에 해시만 저장, 백업 파일에 들어가지 않음). 다른 사람이 실수로 여는 것을 막는 간단한 잠금이며, PC 자체의 보안을 대신하지는 않습니다.</small></p>',
       u => (first ? u.btn('나중에', () => { try { localStorage.setItem(LOCK_SKIP, '1'); } catch (e) { /* 저장소 접근 불가 */ } closeDlg($('#dlg2')); }, '') : u.btn('취소', () => closeDlg($('#dlg2')), '')) +
         u.btn(has ? '바꾸기' : '만들기', async () => {
           const a = $('#lpw1').value, b2 = $('#lpw2').value;
-          if (has && !(await checkLockPw($('#lpw0').value))) return toast('지금 비밀번호가 틀렸습니다.', 'err');
-          if (a.length < LOCK_MIN) return toast('비밀번호는 ' + LOCK_MIN + '자 이상으로 넣으세요.', 'err');
-          if (a !== b2) return toast('두 칸의 비밀번호가 다릅니다.', 'err');
+          if (has && !(await checkLockPw($('#lpw0').value))) return lpwErr('지금 비밀번호가 틀렸습니다.');
+          if (a.length < LOCK_MIN) return lpwErr('비밀번호는 ' + LOCK_MIN + '자 이상으로 넣으세요.');
+          if (a !== b2) return lpwErr('두 칸의 비밀번호가 다릅니다.');
           await setLockPw(a); closeDlg($('#dlg2')); toast(has ? '시작 비밀번호를 바꿨습니다.' : '시작 비밀번호를 만들었습니다. 다음에 열 때부터 물어봅니다.', 'ok');
           if (S.dlgRefresh && $('#dlg').open) S.dlgRefresh();
-        }, 'primary'), { second: true });
+        }, 'primary'), { second: true, narrow: true });
     setTimeout(() => { const i = $(has ? '#lpw0' : '#lpw1'); if (i) i.focus(); const l = $('#lpw2'); if (l) l.onkeydown = e => { if (e.key === 'Enter') $('#dlg2 .dfoot button.primary').click(); }; }, 50);
   }
   function openLockOff() {
-    openDlg('시작 비밀번호 끄기', () => '<p>끄면 앱을 열 때 비밀번호를 묻지 않습니다.</p><label class="fld"><span>지금 비밀번호</span><input type="password" id="lpw0" autocomplete="current-password"></label>',
+    openDlg('시작 비밀번호 끄기', () => '<p>끄면 앱을 열 때 비밀번호를 묻지 않습니다.</p><label class="fld"><span>지금 비밀번호</span><input type="password" id="lpw0" autocomplete="current-password"></label><p class="lk-msg" id="lpwMsg" role="alert"></p>',
       u => u.btn('취소', () => closeDlg($('#dlg2')), '') + u.btn('끄기', async () => {
-        if (!(await checkLockPw($('#lpw0').value))) return toast('지금 비밀번호가 틀렸습니다.', 'err');
+        if (!(await checkLockPw($('#lpw0').value))) return lpwErr('지금 비밀번호가 틀렸습니다.');
         clearLock(); try { localStorage.setItem(LOCK_SKIP, '1'); } catch (e) { /* 저장소 접근 불가 */ }
         closeDlg($('#dlg2')); toast('시작 비밀번호를 껐습니다.', 'warn'); if (S.dlgRefresh && $('#dlg').open) S.dlgRefresh();
-      }, 'danger'), { second: true });
+      }, 'danger'), { second: true, narrow: true });
     setTimeout(() => { const i = $('#lpw0'); if (i) { i.focus(); i.onkeydown = e => { if (e.key === 'Enter') $('#dlg2 .dfoot button.danger').click(); }; } }, 50);
   }
   // 설정 화면의 시작 비밀번호 줄
   function lockSection(u) {
     const has = !!lockRec();
     return '<div class="setrow"><div class="sr-t"><b>시작 비밀번호</b><small>' + (has ? '켜짐 — 앱을 열 때 비밀번호를 묻습니다' : '꺼짐 — 누구나 바로 열 수 있습니다') + '</small></div><div class="row">' +
-      (has ? u.btn('바꾸기', () => openLockSetup(false), 'sm') + u.btn('지금 잠그기', () => lockNow(), 'sm') + u.btn('끄기', () => openLockOff(), 'sm danger') : u.btn('비밀번호 만들기', () => openLockSetup(false), 'sm primary')) + '</div></div>';
+      (has ? u.btn('바꾸기', () => openLockSetup(false), '') + u.btn('지금 잠그기', () => lockNow(), '') + u.btn('끄기', () => openLockOff(), 'danger') : u.btn('비밀번호 만들기', () => openLockSetup(false), 'wide')) + '</div></div>';
   }
 
   /* ---------------- 일반 설정 ---------------- */
@@ -2476,9 +2493,9 @@
 
   /* ---------------- 버전·업그레이드 ---------------- */
   function openVersion() {
-    openDlg('버전 정보·업그레이드', () => {
+    openDlg(DENSE() ? '버전 정보·업그레이드' : '버전 정보', () => {
       let h = '<div class="grid2"><div class="fld"><span>현재 버전</span><b>' + C.VERSION + ' (' + C.BUILD_DATE + ')</b></div><div class="fld"><span>최신 버전</span><b id="latestVer">' + (shareURL() ? '확인 중…' : '확인 불가 (로컬 파일)') + '</b></div></div>';
-      h += '<h3>변경 내역</h3>' + CHANGELOG.map(c => '<div class="sect"><b>' + c.v + ' · ' + c.d + '</b><ul>' + c.items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul></div>').join('');
+      h += '<h3>변경 내역</h3>' + CHANGELOG.map((c, i) => DENSE() || i === 0 ? '<div class="sect"><b>' + c.v + ' · ' + c.d + '</b><ul>' + c.items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : acc('ver-' + c.v, c.v, esc(c.d), '<ul class="verlist">' + c.items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>', false)).join('');
       h += '<h3>업데이트 방법</h3><ul><li>웹 배포판: 새 버전이 배포되면 페이지를 새로 고침하면 적용됩니다.</li><li>로컬 HTML 파일: 새 버전 HTML 파일로 교체하세요. 같은 브라우저에서 열면 저장 데이터가 유지됩니다.</li><li>업데이트 전에 <b>설정 → 전체 백업</b>을 권장합니다. 문제가 생기면 이전 HTML 파일과 백업으로 복구할 수 있습니다.</li></ul><p><small>자동 업데이트 기능은 없습니다.</small></p>';
       return h;
     }, null, { second: modalOpen(), dock: 'ver' });
@@ -2619,6 +2636,7 @@
     };
     $('#btnTheme').onclick = () => { DB.settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; applyTheme(); saveDB(); renderAll(); };
     $('#tab2d').onclick = () => setVMode('2d'); $('#tab3d').onclick = () => setVMode('3d');
+    $('#drawerClose2').onclick = () => $('#drawerClose').click();
     $('#drawerClose').onclick = () => { S.drawer = false; if (DENSE()) S.view.fitted = false; if (mobile() && !DENSE()) S.mpanel = 'right'; renderAll(); };
     document.querySelectorAll('#bottomTabs button[data-tab]').forEach(b => b.onclick = () => { S.bottomTab = b.dataset.tab; renderAll(); });
     document.querySelectorAll('#mnav button').forEach(b => b.onclick = () => { closeDock(); S.mpanel = b.dataset.m; renderAll(); });
@@ -2644,10 +2662,13 @@
         if (nx) { e.preventDefault(); nx.click(); requestAnimationFrame(() => { const all = [...document.querySelectorAll('#tree .titem')]; if (all[i + (e.key === 'ArrowUp' ? -1 : 1)]) all[i + (e.key === 'ArrowUp' ? -1 : 1)].focus(); }); }
       }
       else if (e.key === 'Escape') {
-        closeMenu();
+        // 열려 있는 것을 하나씩 닫음: 메뉴 → ⋯ 펼침 → 가공 추가 선택판 → 가공 방법 선택판 → 오른쪽 화면(속성으로) → 선택 도구로
+        const hadMenu = !!$('#ctxmenu'); closeMenu();
         const pops = document.querySelectorAll('details.pop[open]'); pops.forEach(d => { d.open = false; if (d.dataset.sec) S.openSec[d.dataset.sec] = false; });
-        if (S.addOpen) { S.addOpen = false; renderTree(); }
-        if (S.kindOpen) { S.kindOpen = false; renderProps(); }
+        let closed = hadMenu || pops.length > 0;
+        if (S.addOpen) { S.addOpen = false; renderTree(); closed = true; }
+        if (S.kindOpen) { S.kindOpen = false; renderProps(); closed = true; }
+        if (!closed && !typing && !dlg && dockMode() === 'page') { const btn = $('#' + (DOCK_BTN[S.dockPage] || 'railProps')); closeDlg(); if (btn) btn.focus(); closed = true; }
         if (!typing && S.mode !== 'select') setMode('select');
       }
       else if (!typing && !dlg && e.key === ' ' && S.vmode === '3d' && V3 && V3.ok && !(e.target.getAttribute && e.target.getAttribute('role') === 'button') && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (V3.isPlaying()) V3.pause(); else V3.play(); }
