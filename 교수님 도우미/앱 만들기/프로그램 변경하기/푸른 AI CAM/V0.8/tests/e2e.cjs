@@ -705,8 +705,8 @@ function serve() {
     await p9.click('#btnSettings'); await sleep(150);
     await p9.click('#dlg details[data-sec="st-layout"] > summary'); await sleep(150);
     ok('[V0.7] 설정은 한 번에 열림 · [화면 배치] 안에 [모두 펼쳐 보기] 스위치', await vis('#dlg label:has-text("모두 펼쳐 보기")'));
-    await p9.click('#dlg label:has-text("모두 펼쳐 보기")'); await sleep(300);
-    const s7 = await p9.evaluate(() => ({ attr: document.documentElement.dataset.dense, grid: !!document.querySelector('#rightBody .kindgrid'), allOpen: [...document.querySelectorAll('#rightBody details.acc')].every(d => d.open), pal: !!document.querySelector('#tree .addpal'), sheet: document.querySelector('#bottom').parentElement.id === 'app', saved: JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /pcam|pureun/i.test(k)))).settings.dense }));
+    await p9.click('#dlg label:has-text("모두 펼쳐 보기")'); await sleep(500);
+    const s7 = await p9.evaluate(() => ({ attr: document.documentElement.dataset.dense, grid: !!document.querySelector('#rightBody .kindgrid'), allOpen: [...document.querySelectorAll('#rightBody details.acc')].every(d => d.open), pal: !!document.querySelector('#tree .addpal'), sheet: document.querySelector('#bottom').parentElement.id === 'app', saved: JSON.parse(localStorage.getItem('pcam.db.v1')).settings.dense }));
     ok('[V0.7] 모두 펼쳐 보기 → 접힌 줄·선택판이 모두 보이고(검증·G코드는 아래 서랍으로) 저장됨', s7.attr === '1' && s7.grid && s7.allOpen && s7.pal && s7.sheet && s7.saved === true, JSON.stringify(s7));
     await p9.reload(); await sleep(500);
     ok('[V0.7] 새로 고침 후에도 펼쳐 보기 유지', await p9.evaluate(() => document.documentElement.dataset.dense === '1' && !!document.querySelector('#tree .addpal')));
@@ -765,12 +765,14 @@ function serve() {
     await pa.evaluate(() => { const U = window.__PCAM_UI__; U.mutate(() => { U.P.groups[0].spec.tapDepth = 60; }); }); await sleep(300);
     ok('[V0.8] 오류가 있으면 아이콘 줄 [검증]에 빨간 숫자', await pa.evaluate(() => { const b = document.querySelector('#railBadge'); return b.classList.contains('err') && Number(b.textContent) > 0; }));
     await pa.click('#railCheck'); await sleep(250);
+    ok('[V0.8] 검증 화면: 오류가 있으면 맨 위 큰 버튼 = [오류 고치러 가기]', /오류 고치러 가기/.test(await pa.textContent('#chkGo').catch(() => '')));
     await pa.click('#bottomBody .todo li.err >> nth=0'); await sleep(300);
     s = await st8();
     ok('[V0.8] 검증 목록의 오류를 누르면 고칠 곳(속성)으로 가고 [검증으로 돌아가기]가 뜸', s.dock === 'props' && await pa.locator('#rightBody .backchip').isVisible() && /남은 오류/.test(await pa.textContent('#rightBody .backchip')), JSON.stringify(s));
     await pa.click('#rightBody .backchip'); await sleep(250);
     ok('[V0.8] [검증으로 돌아가기] → 다시 검증 화면', (await st8()).dock === 'drawer');
     await pa.evaluate(() => { const U = window.__PCAM_UI__; U.mutate(() => { U.P.groups[0].spec.tapDepth = 12; }); }); await sleep(300);
+    ok('[V0.8] 검증 화면: 통과하면 큰 버튼 = [NC 저장]', /NC 저장/.test(await pa.textContent('#chkGo').catch(() => '')));
     // 프로젝트
     await pa.click('#btnProjects'); await sleep(250);
     s = await st8();
@@ -812,7 +814,8 @@ function serve() {
     await pa.click('#btnShare'); await sleep(250);
     ok('[V0.8] 공유 (PC 파일): 링크가 없다는 안내 + [프로젝트 파일로 보내기]', /PC 파일/.test(await pa.textContent('#dlg .banner')) && await pa.locator('#dlg button.wide.primary:has-text("프로젝트 파일로 보내기")').isVisible());
     const dlp = pa.waitForEvent('download'); await pa.click('#dlg button.wide.primary:has-text("프로젝트 파일로 보내기")'); const fpj = await dlp;
-    ok('[V0.8] [프로젝트 파일로 보내기] → .pcam.json 저장', /\.pcam\.json$/.test(fpj.suggestedFilename()), fpj.suggestedFilename());
+    const pjTxt = fs.readFileSync(await fpj.path(), 'utf8');
+    ok('[V0.8] [프로젝트 파일로 보내기] → 프로젝트 파일 저장 (비밀번호 정보 없음)', /"type": ?"pcam-project"/.test(pjTxt) && !/pcam\.lock|"salt"/.test(pjTxt), pjTxt.slice(0, 80));
     // 설정
     await pa.click('#btnSettings'); await sleep(250);
     const se = await pa.evaluate(() => ({ segs: document.querySelectorAll('#dlg .seg').length, lock: /시작 비밀번호/.test(document.querySelector('#dlg').textContent), backup: !!document.querySelector('#dlg button.wide.primary'), accs: [...document.querySelectorAll('#dlg details.acc')].map(d => d.dataset.sec + (d.open ? '+' : '-')).join(' '), gear: !!document.querySelector('#gsGear') }));
@@ -850,7 +853,7 @@ function serve() {
     await pa.evaluate(() => window.__PCAM_UI__.setDense(true)); await sleep(200);
     await pa.click('#railCheck'); await sleep(250);
     const dn = await pa.evaluate(() => ({ app: document.querySelector('#bottom').parentElement.id, open: document.querySelector('#app').classList.contains('drawer-open'), props: document.querySelector('#rightBody').getBoundingClientRect().width > 0 }));
-    await pa.click('#btnTools'); await sleep(250);
+    await pa.evaluate(() => { window.__PCAM_UI__.S.toolsTab = 'machine'; }); await pa.click('#btnTools'); await sleep(250);
     s = await st8();
     ok('[V0.8] 모두 펼쳐 보기: 검증은 아래 서랍(속성과 함께 보임), 장비·공구는 가운데 창(공구 표)', dn.app === 'app' && dn.open && dn.props && s.modal && (await pa.locator('#dlg table.tbl').count()) > 0, JSON.stringify([dn, s]));
     await pa.click('#dlg .dhead button[aria-label="닫기"]'); await sleep(150);
