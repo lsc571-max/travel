@@ -871,7 +871,7 @@ function serve() {
     ok('[V0.8] Esc → 오른쪽 화면을 닫고 속성으로, 포커스는 누른 아이콘으로', (await st8()).dock === 'props' && await pa.evaluate(() => document.activeElement && document.activeElement.id === 'btnTools'));
     await pa.click('#btnHelp'); await sleep(200); await pa.click('#togR'); await sleep(200); await pa.click('#btnHelp'); await sleep(250);
     ok('[V0.8] 패널을 숨긴 채 켜져 있던 아이콘을 누르면 패널이 다시 나타남 (닫히지 않음)', await pa.locator('#right').isVisible() && (await st8()).title === '도움말');
-    await pa.locator('#helpQ').pressSequentially('날장', { delay: 20 }); await sleep(200);
+    await pa.fill('#helpQ', ''); await pa.locator('#helpQ').pressSequentially('날장', { delay: 20 }); await sleep(200);
     ok('[V0.8] 도움말 낱말 찾기: 치는 대로 결과 (Enter 없이), 입력칸 포커스 유지', /날장/.test(await pa.textContent('#helpRes')) && await pa.evaluate(() => document.activeElement && document.activeElement.id === 'helpQ'));
     await pa.click('#btnSettings'); await sleep(250);
     ok('[V0.8] 낱말을 친 뒤 다른 아이콘을 한 번만 눌러도 이동', (await st8()).title === '설정');

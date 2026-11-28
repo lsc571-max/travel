@@ -2355,7 +2355,7 @@
     };
   }
   function unlockApp() { setSess(true); document.body.classList.remove('locked'); clearInterval(lockTick); const d = $('#lockDlg'); d.onclose = null; if (d.open) d.close(); d.innerHTML = ''; }
-  function lockNow() { if (!lockRec()) return toast('먼저 시작 비밀번호를 만드세요.', 'err'); setSess(false); showLock(); }
+  function lockNow() { if (!lockRec()) return toast('먼저 시작 비밀번호를 만드세요.', 'err'); document.querySelectorAll('dialog[open]:not(#lockDlg)').forEach(d => { d.onclose = null; d.close(); }); S.dlgRefresh = null; S.dockPage = null; S.drawer = false; dockChanged(); setSess(false); showLock(); } // 열려 있던 창·오른쪽 화면은 닫고 잠금
   // 비밀번호 만들기·바꾸기 창 (가운데 창). first = 처음 실행 안내(나중에 하기 가능)
   const lpwErr = msg => { const m = $('#lpwMsg'); if (m) m.textContent = msg; else toast(msg, 'err'); beep(); }; // 가운데 창 안에 바로 표시 (알림은 창 뒤에 가려짐)
   function openLockSetup(first) {
@@ -2692,7 +2692,7 @@
         let closed = hadMenu || pops.length > 0;
         if (S.addOpen) { S.addOpen = false; renderTree(); closed = true; }
         if (S.kindOpen) { S.kindOpen = false; renderProps(); closed = true; }
-        if (!closed && !typing && !dlg && dockMode() === 'page') { const btn = $('#' + (DOCK_BTN[S.dockPage] || 'railProps')); closeDlg(); if (btn) btn.focus(); closed = true; }
+        if (!closed && !typing && !document.querySelector('dialog[open]:not(.docked)') && dockMode() === 'page') { const btn = $('#' + (DOCK_BTN[S.dockPage] || 'railProps')); closeDlg(); if (btn) btn.focus(); closed = true; }
         if (!typing && S.mode !== 'select') setMode('select');
       }
       else if (!typing && !dlg && e.key === ' ' && S.vmode === '3d' && V3 && V3.ok && !(e.target.getAttribute && e.target.getAttribute('role') === 'button') && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (V3.isPlaying()) V3.pause(); else V3.play(); }

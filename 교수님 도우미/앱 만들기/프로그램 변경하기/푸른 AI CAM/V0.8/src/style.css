@@ -918,3 +918,4 @@ dialog.narrow{width:min(420px,92vw)}
 /* G코드: 도구 줄은 고정, 코드만 스크롤 */
 #right #bottomBody>.codewrap{flex:1 1 0;min-height:0;height:auto}
 #right #bottomBody:has(.codewrap){overflow:hidden}
+.rbtn .badge{font-size:13px;height:18px;min-width:18px;left:calc(50% + 8px);top:1px;padding:0 4px;border-radius:9px}
