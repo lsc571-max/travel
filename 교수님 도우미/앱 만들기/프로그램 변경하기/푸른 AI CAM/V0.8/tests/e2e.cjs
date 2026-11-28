@@ -14,7 +14,9 @@ const results = [];
 function ok(name, cond, detail) { results.push({ name, ok: !!cond, detail: cond ? '' : (detail || '') }); console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ' :: ' + (detail || ''))); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // [V0.7] 모두 펼쳐 보기 (접힌 줄·⋯ 안의 버튼을 처음부터 표시) — 기존 기능 검사용
-const dense = async pg => { await pg.waitForFunction(() => !!window.__PCAM_UI__); await pg.evaluate(() => window.__PCAM_UI__.setDense(true)); };
+// [V0.8] 처음 열 때 나오는 [시작 비밀번호 만들기] 안내를 '나중에'로 넘김 (비밀번호 검사는 맨 아래에서 따로)
+const nolock = async pg => { await pg.waitForFunction(() => !!window.__PCAM_UI__); await pg.evaluate(() => window.__PCAM_UI__.skipLockPrompt()); };
+const dense = async pg => { await nolock(pg); await pg.evaluate(() => window.__PCAM_UI__.setDense(true)); };
 
 function serve() {
   return new Promise(res => {
@@ -188,7 +190,7 @@ function serve() {
   await page.click('#btnSettings'); await sleep(100);
   const dlgTxt = await page.textContent('#dlg');
   ok('설정 버튼 1회 → 일반 설정창', (await page.locator('#dlg[open]').count()) === 1 && dlgTxt.includes('테마'));
-  ok('일반 설정에 관리자·비밀번호 항목 없음', !/비밀번호|검증 승인/.test(dlgTxt));
+  ok('일반 설정에 관리자 비밀번호·검증 승인 항목 없음 (시작 비밀번호는 따로)', !/관리자 비밀번호|검증 승인/.test(dlgTxt));
   // 4회 + 3.1초 대기 + 1회 → 열리지 않음
   for (let i = 0; i < 4; i++) await page.click('#gsGear');
   await sleep(3100); await page.click('#gsGear'); await sleep(100);
@@ -455,11 +457,11 @@ function serve() {
     await p7.click('#togSwap'); await sleep(200);
     const sw = await p7.evaluate(() => document.querySelector('#left').getBoundingClientRect().left > document.querySelector('#right').getBoundingClientRect().left);
     ok('[V0.5] 왼쪽·오른쪽 패널 자리 바꾸기', sw);
-    await p7.locator('#btnSheet').dragTo(p7.locator('#btnUndo')); await sleep(150);
+    await p7.locator('#btnSheet').dragTo(p7.locator('#railProps'), { targetPosition: { x: 30, y: 8 } }); await sleep(150); // [V0.8] 아이콘은 오른쪽 줄에 있음
     await p7.locator('#tab3d').dragTo(p7.locator('#tab2d')); await sleep(150);
     await p7.reload(); await sleep(500);
-    const ar = await p7.evaluate(() => ({ g0: [...document.querySelector('#top .hgroup').children].map(x => x.id)[0], t0: document.querySelector('#view .vtabs button').id, sw: document.querySelector('#app').classList.contains('swap') }));
-    ok('[V0.5] 머리글 아이콘·화면 탭 끌어 옮기기 · 다시 열어도 유지', ar.g0 === 'btnSheet' && ar.t0 === 'tab3d' && ar.sw, JSON.stringify(ar));
+    const ar = await p7.evaluate(() => ({ g0: [...document.querySelector('#rail .rgroup').children].map(x => x.id)[0], t0: document.querySelector('#view .vtabs button').id, sw: document.querySelector('#app').classList.contains('swap') }));
+    ok('[V0.5] 아이콘(오른쪽 줄)·화면 탭 끌어 옮기기 · 다시 열어도 유지', ar.g0 === 'btnSheet' && ar.t0 === 'tab3d' && ar.sw, JSON.stringify(ar));
     await p7.click('#togSwap'); await p7.click('#togR'); await sleep(150);
     ok('[V0.5] 속성 패널 숨기면 그 폭이 0 (빈 칸 없음)', await p7.evaluate(() => getComputedStyle(document.querySelector('#app')).getPropertyValue('--wr').trim() === '0px'));
     ok('[V0.5 2차] 화면 오류 없음', e7.length === 0, e7.join('|'));
@@ -553,7 +555,8 @@ function serve() {
   const n1 = await mp.evaluate(() => window.__PCAM_UI__.P.groups[0].holes.length);
   ok('모바일: 터치로 홀 추가', n1 === n0 + 1, n0 + '→' + n1);
   await mp.click('#btnMore'); await sleep(150);
-  ok('[V0.6] 모바일: 머리글 한 줄 · ⋯ 더보기로 아이콘 표시', await mp.locator('#top.more .hgroup').first().isVisible());
+  ok('[V0.6] 모바일: 머리글 한 줄 · ⋯ 더보기 메뉴 (프로젝트·장비·공구·작업지시서·공유·도움말·설정)', /프로젝트[\s\S]*장비·공구[\s\S]*작업지시서[\s\S]*공유[\s\S]*도움말[\s\S]*설정/.test(await mp.textContent('#ctxmenu')));
+  await mp.keyboard.press('Escape'); await sleep(100);
   ok('모바일: 오류 없음', mErr.length === 0, mErr.join('|'));
   await mob.close();
 
@@ -589,16 +592,20 @@ function serve() {
     p9.on('pageerror', e => e9.push(e.message)); p9.on('console', m => { if (m.type() === 'error') e9.push(m.text()); });
     p9.on('dialog', d => d.accept());
     await p9.goto('file://' + HTML); await sleep(500);
+    await nolock(p9);
     const vis = sel => p9.locator(sel).first().isVisible().catch(() => false);
     ok('[V0.7] 처음 화면: 추가 버튼은 [+ 가공 추가] 하나, 선택판은 접힘', await vis('#tree .addmain') && !(await p9.locator('#tree .addpal').count()));
-    ok('[V0.7] 머리글: 설정·도움말·NC 저장은 바로 보이고, 작업지시서·공유·밝기는 ⋯ 안', await vis('#btnSettings') && await vis('#btnHelp') && await vis('#btnDownload') && !(await vis('#btnSheet')) && !(await vis('#btnShare')) && !(await vis('#btnTheme')) && await vis('#btnMore'));
-    const x0 = (await p9.locator('#btnProjects').boundingBox()).x;
-    await p9.click('#btnMore'); await sleep(150);
-    const hm = await p9.textContent('#ctxmenu').catch(() => '');
-    ok('[V0.7] 머리글 ⋯ → 이름이 있는 메뉴(작업지시서·공유·밝기), 다른 버튼은 밀리지 않음', /작업지시서/.test(hm) && /공유/.test(hm) && /보기/.test(hm) && (await p9.locator('#btnProjects').boundingBox()).x === x0, hm);
-    await p9.click('#ctxmenu button:has-text("작업지시서")'); await sleep(300);
-    ok('[V0.7] ⋯ 메뉴의 [작업지시서 인쇄] → 작업지시서 창', await p9.locator('#dlg[open] .sheet').count() > 0 && !(await p9.locator('#ctxmenu').count()));
+    const rl = await p9.evaluate(() => [...document.querySelectorAll('#rail .rbtn')].map(b => { const r = b.getBoundingClientRect(), i = b.querySelector('svg').getBoundingClientRect(); return { id: b.id, t: b.textContent.trim().replace(/[✓\d]+$/, ''), h: Math.round(r.height), icon: Math.round(i.width), font: parseFloat(getComputedStyle(b).fontSize) }; }));
+    ok('[V0.8] 오른쪽 아이콘 줄: 속성·검증·G코드·작업지시서·프로젝트·장비·공구·공유·도움말·설정 9개가 이름과 함께 보임 (아이콘 28px·글씨 13px 이상)', rl.length === 9 && rl.map(x => x.t).join(',') === '속성,검증,G코드,작업지시서,프로젝트,장비·공구,공유,도움말,설정' && rl.every(x => x.icon >= 28 && x.font >= 13 && x.h >= 56), JSON.stringify(rl));
+    ok('[V0.8] 머리글에는 되돌리기·NC 저장만 (⋯ 없음)', await vis('#btnUndo') && await vis('#btnDownload') && !(await vis('#btnMore')) && !(await vis('#btnTheme')) && (await p9.locator('#top button').evaluateAll(bs => bs.filter(b => b.getBoundingClientRect().width > 0).length)) === 3);
+    await p9.click('#btnSheet'); await sleep(300);
+    const sh = await p9.evaluate(() => { const d = document.querySelector('#dlg'), v = document.querySelector('#view').getBoundingClientRect(), r = document.querySelector('#right').getBoundingClientRect(), dr = d.getBoundingClientRect(); return { docked: d.open && d.classList.contains('docked') && !d.matches(':modal'), inRight: dr.left >= r.left - 1 && dr.right <= r.right + 1, viewW: Math.round(v.width), cv: document.querySelector('#cv').getBoundingClientRect().width > 300, on: document.querySelector('#btnSheet').classList.contains('on'), print: !!document.querySelector('#sheetPrint'), banner: document.querySelector('#dlg .banner').textContent }; });
+    ok('[V0.8] [작업지시서] → 가운데 창이 아니라 오른쪽 패널에 뜨고 2D 화면은 그대로 보임', sh.docked && sh.inRight && sh.cv && sh.on, JSON.stringify(sh));
+    ok('[V0.8] 작업지시서: 상태(TEST) + [인쇄] 큰 버튼 + 요약, 종이 모양은 접힌 줄', sh.print && /TEST/.test(sh.banner) && await p9.evaluate(() => { const a = document.querySelector('#dlg details[data-sec="sh-prev"]'); return a && !a.open && document.querySelectorAll('#dlg .sumlist dt').length === 5; }));
+    await p9.click('#dlg details[data-sec="sh-prev"] > summary'); await sleep(250);
+    ok('[V0.8] 종이 미리 보기: 패널 폭에 맞게 줄여 보임 · 배치도 그림이 제 크기', await p9.evaluate(() => { const p = document.querySelector('#sheetPrev'), sh = p.querySelector('.sheet'), lay = p.querySelector('svg.sh-lay'); return sh.getBoundingClientRect().width <= p.getBoundingClientRect().width + 2 && (!lay || lay.getBoundingClientRect().width > 100); }));
     await p9.click('#dlg .dhead button[aria-label="닫기"]'); await sleep(150);
+    ok('[V0.8] 닫으면 속성 화면으로 돌아옴', await p9.evaluate(() => document.querySelector('#right').dataset.dock === 'props' && document.querySelector('#railProps').classList.contains('on')) && await vis('#rightBody'));
     ok('[V0.7] 다음 할 일 버튼: 큰 글씨 한 줄 (예제 = 3D로 확인하기)', /다음 할 일/.test(await p9.textContent('#tree .nextstep')) && /3D로 확인하기/.test(await p9.textContent('#tree .nextstep b')), await p9.textContent('#tree .nextstep'));
     // 추가 선택판
     await p9.click('#tree .addmain'); await sleep(150);
@@ -696,11 +703,11 @@ function serve() {
     await p9.click('#tab2d'); await sleep(200);
     await p9.click('#tree .titem[data-gid] >> nth=0'); await sleep(150);
     await p9.click('#btnSettings'); await sleep(150);
-    ok('[V0.7] 설정은 한 번에 열림 · [모두 펼쳐 보기] 스위치', await vis('#dlg label:has-text("모두 펼쳐 보기")'));
-    await p9.click('#dlg label:has-text("모두 펼쳐 보기")'); await sleep(250);
-    await p9.click('#dlg .dhead button[aria-label="닫기"]'); await sleep(150);
-    const s7 = await p9.evaluate(() => ({ attr: document.documentElement.dataset.dense, grid: !!document.querySelector('#rightBody .kindgrid'), allOpen: [...document.querySelectorAll('#rightBody details.acc')].every(d => d.open), pal: !!document.querySelector('#tree .addpal'), sheet: document.querySelector('#btnSheet').getBoundingClientRect().width > 0, saved: JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /pcam|pureun/i.test(k)))).settings.dense }));
-    ok('[V0.7] 모두 펼쳐 보기 → 접힌 줄·선택판·머리글 버튼이 모두 보이고 저장됨', s7.attr === '1' && s7.grid && s7.allOpen && s7.pal && s7.sheet && s7.saved === true, JSON.stringify(s7));
+    await p9.click('#dlg details[data-sec="st-layout"] > summary'); await sleep(150);
+    ok('[V0.7] 설정은 한 번에 열림 · [화면 배치] 안에 [모두 펼쳐 보기] 스위치', await vis('#dlg label:has-text("모두 펼쳐 보기")'));
+    await p9.click('#dlg label:has-text("모두 펼쳐 보기")'); await sleep(300);
+    const s7 = await p9.evaluate(() => ({ attr: document.documentElement.dataset.dense, grid: !!document.querySelector('#rightBody .kindgrid'), allOpen: [...document.querySelectorAll('#rightBody details.acc')].every(d => d.open), pal: !!document.querySelector('#tree .addpal'), sheet: document.querySelector('#bottom').parentElement.id === 'app', saved: JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /pcam|pureun/i.test(k)))).settings.dense }));
+    ok('[V0.7] 모두 펼쳐 보기 → 접힌 줄·선택판이 모두 보이고(검증·G코드는 아래 서랍으로) 저장됨', s7.attr === '1' && s7.grid && s7.allOpen && s7.pal && s7.sheet && s7.saved === true, JSON.stringify(s7));
     await p9.reload(); await sleep(500);
     ok('[V0.7] 새로 고침 후에도 펼쳐 보기 유지', await p9.evaluate(() => document.documentElement.dataset.dense === '1' && !!document.querySelector('#tree .addpal')));
     await p9.evaluate(() => window.__PCAM_UI__.setDense(false)); await sleep(150);
@@ -723,6 +730,7 @@ function serve() {
     const m9 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     const q9 = await m9.newPage(); const me9 = []; q9.on('pageerror', e => me9.push(e.message));
     await q9.goto('file://' + HTML); await sleep(500);
+    await nolock(q9);
     await q9.click('#mnav button[data-m=left]'); await sleep(150);
     await q9.click('#tree .addmain'); await sleep(150);
     await q9.click('#tree .addpal .addbtn.k-pocket'); await sleep(300);
@@ -731,6 +739,177 @@ function serve() {
     ok('[V0.7] 휴대폰: 누르는 곳 40px 이상', ms.small.length === 0, JSON.stringify(ms.small));
     ok('[V0.7] 휴대폰: 오류 없음', me9.length === 0, me9.join('|'));
     await m9.close();
+  }
+
+  // 17. [V0.8] 오른쪽 패널에 띄우기 · 오른쪽 아이콘 줄 · 시작 비밀번호
+  {
+    const c10 = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+    const pa = await c10.newPage(); const ea = [];
+    pa.on('pageerror', e => ea.push(e.message)); pa.on('console', m => { if (m.type() === 'error') ea.push(m.text()); });
+    pa.on('dialog', d => d.accept());
+    await pa.goto('file://' + HTML); await sleep(500);
+    await nolock(pa);
+    const st8 = () => pa.evaluate(() => { const U = window.__PCAM_UI__, d = document.querySelector('#dlg'), r = document.querySelector('#right'); return { dock: r.dataset.dock, on: [...document.querySelectorAll('#rail .rbtn.on')].map(b => b.id).join(','), modal: d.open && d.matches(':modal'), docked: d.open && d.classList.contains('docked'), title: d.open ? d.querySelector('h2').textContent : '', drawerInRight: document.querySelector('#bottom').parentElement.id === 'right', cvW: Math.round(document.querySelector('#cv').getBoundingClientRect().width), tab: U.S.bottomTab }; });
+    // 검증·G코드: 아래 서랍 대신 오른쪽 패널
+    await pa.click('#railCheck'); await sleep(250);
+    let s = await st8();
+    ok('[V0.8] 아이콘 줄 [검증] → 검증 결과가 오른쪽 패널에 (아래 서랍 아님), 가운데 화면 유지', s.dock === 'drawer' && s.on === 'railCheck' && s.drawerInRight && s.cvW > 400 && await pa.locator('#bottomBody .todo').isVisible() && !(await pa.locator('#rightBody').isVisible()), JSON.stringify(s));
+    ok('[V0.8] 검증 화면: 상태 배너(TEST)와 "자동 검증은 안전을 보장하지 않는다" 안내가 접히지 않고 보임', /TEST/.test(await pa.textContent('#bottomBody .banner')) && /보장하지 않습니다/.test(await pa.textContent('#bottomBody')));
+    await pa.click('#status button:has-text("G코드")'); await sleep(250);
+    s = await st8();
+    const code = await pa.evaluate(() => { const t = document.querySelector('#ncText'), r = t.getBoundingClientRect(), p = document.querySelector('#right').getBoundingClientRect(); return { h: Math.round(r.height), inRight: r.left >= p.left && r.right <= p.right + 1, lines: t.value.split('\n').length, visLines: Math.floor(r.height / 18.6) }; });
+    ok('[V0.8] 아래 상태 줄의 [G코드] → 오른쪽 패널에 G코드 (세로로 길게 보임)', s.dock === 'drawer' && s.on === 'railCode' && code.inRight && code.h > 400 && code.lines > 50, JSON.stringify([s, code]));
+    await pa.click('#railCode'); await sleep(200);
+    ok('[V0.8] 같은 아이콘을 다시 누르면 속성으로', (await st8()).dock === 'props' && await pa.locator('#rightBody').isVisible());
+    // 검증 목록에서 고치러 갔다가 돌아오기
+    await pa.evaluate(() => { const U = window.__PCAM_UI__; U.mutate(() => { U.P.groups[0].spec.tapDepth = 60; }); }); await sleep(300);
+    ok('[V0.8] 오류가 있으면 아이콘 줄 [검증]에 빨간 숫자', await pa.evaluate(() => { const b = document.querySelector('#railBadge'); return b.classList.contains('err') && Number(b.textContent) > 0; }));
+    await pa.click('#railCheck'); await sleep(250);
+    await pa.click('#bottomBody .todo li.err >> nth=0'); await sleep(300);
+    s = await st8();
+    ok('[V0.8] 검증 목록의 오류를 누르면 고칠 곳(속성)으로 가고 [검증으로 돌아가기]가 뜸', s.dock === 'props' && await pa.locator('#rightBody .backchip').isVisible() && /남은 오류/.test(await pa.textContent('#rightBody .backchip')), JSON.stringify(s));
+    await pa.click('#rightBody .backchip'); await sleep(250);
+    ok('[V0.8] [검증으로 돌아가기] → 다시 검증 화면', (await st8()).dock === 'drawer');
+    await pa.evaluate(() => { const U = window.__PCAM_UI__; U.mutate(() => { U.P.groups[0].spec.tapDepth = 12; }); }); await sleep(300);
+    // 프로젝트
+    await pa.click('#btnProjects'); await sleep(250);
+    s = await st8();
+    ok('[V0.8] [프로젝트] → 오른쪽 패널, [새 프로젝트] 큰 버튼과 프로젝트 카드', s.docked && !s.modal && s.on === 'btnProjects' && await pa.locator('#dlg button.wide.primary:has-text("새 프로젝트")').isVisible() && (await pa.locator('#dlg .drow[data-pid]').count()) >= 1 && /열려 있음/.test(await pa.textContent('#dlg .drow.sel')), JSON.stringify(s));
+    await pa.click('#dlg .drow.sel .more'); await sleep(150);
+    await pa.click('#ctxmenu button:has-text("복제")'); await sleep(300);
+    ok('[V0.8] 프로젝트 카드 ⋯ → 복제', (await pa.locator('#dlg .drow[data-pid]').count()) === 2 && (await st8()).docked);
+    const before = await pa.evaluate(() => window.__PCAM_UI__.P.id);
+    await pa.click('#dlg .drow[data-pid]:not(.sel)'); await sleep(300);
+    s = await st8();
+    ok('[V0.8] 다른 프로젝트 카드를 누르면 열리고 속성 화면으로', (await pa.evaluate(() => window.__PCAM_UI__.P.id)) !== before && s.dock === 'props', JSON.stringify(s));
+    // 장비·공구
+    await pa.click('#btnTools'); await sleep(250);
+    const tl = await pa.evaluate(() => ({ tabs: [...document.querySelectorAll('#dlg .tabs3 button')].map(b => b.textContent.replace(/\s*\d+$/, '')).join(','), appr: document.querySelector('#dlg .apprline').textContent, basic: [...document.querySelectorAll('#dlg .dbody > .fld, #dlg .dbody > .grid3 .fld')].length, accs: [...document.querySelectorAll('#dlg details.acc')].map(d => d.dataset.sec + (d.open ? '+' : '-')).join(' ') }));
+    ok('[V0.8] 장비·공구: 탭 3개(장비·공구·공정 묶음), 승인 상태는 항상 보이고 세부 설정은 접힌 줄', tl.tabs === '장비,공구,공정 묶음' && /미승인|승인/.test(tl.appr) && tl.accs === 'mc-lim- mc-time- mc-func- mc-z-', JSON.stringify(tl));
+    await pa.click('#dlg details[data-sec="mc-lim"] > summary'); await sleep(150);
+    const rpm = pa.locator('#dlg details[data-sec="mc-lim"] input').first(); await rpm.fill('9000'); await rpm.press('Tab'); await sleep(300);
+    ok('[V0.8] 접힌 줄 안의 최대 회전수 수정 → 장비에 반영, 줄은 열린 채 · 요약 갱신', await pa.evaluate(() => { const U = window.__PCAM_UI__, m = U.DB.machines.find(x => x.id === U.P.machineId), a = document.querySelector('#dlg details[data-sec="mc-lim"]'); return m.maxRpm === 9000 && a.open && /9000/.test(a.querySelector('summary .v').textContent); }));
+    await pa.click('#dlg .tabs3 button:has-text("공구")'); await sleep(250);
+    const n0t = await pa.locator('#dlg .drow.tool').count();
+    ok('[V0.8] 공구 탭: 공구가 줄 목록(T번호·종류·지름·날장)으로, 표 없음', n0t >= 20 && !(await pa.locator('#dlg table.tbl').count()) && /^T01/.test(await pa.textContent('#dlg .drow.tool >> nth=0')));
+    await pa.click('#dlg .drow.tool[data-tno="4"]'); await sleep(250);
+    const dia = pa.locator('#dlg .tdetail .fld:has-text("직경") input'); await dia.fill('5.1'); await dia.press('Tab'); await sleep(300);
+    ok('[V0.8] 공구 줄을 누르면 그 공구만 펼쳐지고, 직경을 고치면 공구에 반영', await pa.evaluate(() => { const U = window.__PCAM_UI__, m = U.DB.machines.find(x => x.id === U.P.machineId); return m.tools.find(t => t.no === 4).dia === 5.1 && document.querySelectorAll('#dlg .tdetail').length === 1; }));
+    await pa.click('#dlg button.wide.primary:has-text("공구 추가")'); await sleep(150);
+    await pa.click('#ctxmenu button:has-text("리머")'); await sleep(300);
+    ok('[V0.8] [공구 추가] → 종류 메뉴 → 새 공구가 펼쳐진 채 추가', (await pa.locator('#dlg .drow.tool').count()) === n0t + 1 && /리머/.test(await pa.textContent('#dlg .drow.tool.sel')) && await pa.locator('#dlg .tdetail').isVisible());
+    await pa.click('#dlg .fchips button:has-text("탭")'); await sleep(200);
+    ok('[V0.8] 종류 칩으로 걸러 보기 (탭만)', await pa.evaluate(() => [...document.querySelectorAll('#dlg .drow.tool .tx b')].every(b => /탭/.test(b.textContent)) && document.querySelectorAll('#dlg .drow.tool').length > 0));
+    await pa.click('#dlg .tabs3 button:has-text("공정 묶음")'); await sleep(200);
+    ok('[V0.8] 공정 묶음 탭', (await pa.locator('#dlg .card').count()) >= 1);
+    // 도움말
+    await pa.click('#btnHelp'); await sleep(250);
+    await pa.fill('#helpQ', 'R점'); await pa.press('#helpQ', 'Enter'); await sleep(300);
+    ok('[V0.8] 도움말: 낱말 찾기 → 결과, 사용 순서 6줄, 용어집·단축키는 접힌 줄', /R점/.test(await pa.textContent('#dlg .gloss1 >> nth=0')) && (await pa.locator('#dlg .howto2 details').count()) === 6 && await pa.evaluate(() => ['hp-gloss', 'hp-keys'].every(k => { const a = document.querySelector('#dlg details[data-sec="' + k + '"]'); return a && !a.open; }) && /오른쪽 \[검증\]/.test(document.querySelector('#dlg').textContent)));
+    await pa.keyboard.press('F1'); await sleep(200);
+    ok('[V0.8] F1 도 오른쪽 패널의 도움말', (await st8()).docked && (await st8()).title === '도움말');
+    // 공유 (PC 파일로 열었을 때)
+    await pa.click('#btnShare'); await sleep(250);
+    ok('[V0.8] 공유 (PC 파일): 링크가 없다는 안내 + [프로젝트 파일로 보내기]', /PC 파일/.test(await pa.textContent('#dlg .banner')) && await pa.locator('#dlg button.wide.primary:has-text("프로젝트 파일로 보내기")').isVisible());
+    const dlp = pa.waitForEvent('download'); await pa.click('#dlg button.wide.primary:has-text("프로젝트 파일로 보내기")'); const fpj = await dlp;
+    ok('[V0.8] [프로젝트 파일로 보내기] → .pcam.json 저장', /\.pcam\.json$/.test(fpj.suggestedFilename()), fpj.suggestedFilename());
+    // 설정
+    await pa.click('#btnSettings'); await sleep(250);
+    const se = await pa.evaluate(() => ({ segs: document.querySelectorAll('#dlg .seg').length, lock: /시작 비밀번호/.test(document.querySelector('#dlg').textContent), backup: !!document.querySelector('#dlg button.wide.primary'), accs: [...document.querySelectorAll('#dlg details.acc')].map(d => d.dataset.sec + (d.open ? '+' : '-')).join(' '), gear: !!document.querySelector('#gsGear') }));
+    ok('[V0.8] 설정: 글자 크기·밝기·시작 비밀번호·백업이 바로 보이고 화면 배치·소리·정보는 접힌 줄 (관리자 ⚙ 유지)', se.segs === 2 && se.lock && se.backup && se.accs === 'st-layout- st-sound- st-info-' && se.gear, JSON.stringify(se));
+    await pa.click('#dlg .seg[aria-label="글자 크기"] button:has-text("크게")'); await sleep(300);
+    ok('[V0.8] 글자 크기 [크게] → 바로 적용, 설정 화면 유지', await pa.evaluate(() => document.documentElement.dataset.fs === 'l' && window.__PCAM_UI__.DB.settings.fs === 'l') && (await st8()).title === '설정');
+    await pa.click('#dlg .seg[aria-label="글자 크기"] button:has-text("보통")'); await sleep(250);
+    await pa.click('#dlg .drow.nav:has-text("버전 정보")'); await sleep(300);
+    s = await st8();
+    ok('[V0.8] 설정 → 버전 정보도 오른쪽 패널, [‹ 설정]으로 돌아감', s.docked && /버전/.test(s.title) && s.on === 'btnSettings' && await pa.locator('#dlg .backbtn').isVisible(), JSON.stringify(s));
+    await pa.click('#dlg .backbtn'); await sleep(250);
+    ok('[V0.8] [‹ 설정] → 설정 화면', (await st8()).title === '설정');
+    // 가공을 고르면 속성으로, 단축키는 오른쪽 화면이 떠 있어도 동작
+    await pa.click('#tree .titem[data-gid] >> nth=0'); await sleep(250);
+    ok('[V0.8] 왼쪽 목록에서 가공을 고르면 속성 화면으로 돌아옴', (await st8()).dock === 'props');
+    await pa.click('#btnHelp'); await sleep(200);
+    const ng = await pa.evaluate(() => window.__PCAM_UI__.P.groups.length);
+    await pa.locator('#tree .titem[data-gid]').first().focus(); await pa.keyboard.press('Control+d'); await sleep(250);
+    ok('[V0.8] 오른쪽에 도움말이 떠 있어도 목록 단축키(Ctrl+D 복제)가 동작', (await pa.evaluate(() => window.__PCAM_UI__.P.groups.length)) === ng + 1);
+    await pa.keyboard.press('Control+z'); await sleep(200);
+    // NC 저장 확인은 가운데 창 그대로
+    await pa.click('#btnDownload'); await sleep(300);
+    s = await st8();
+    ok('[V0.8] NC 저장 확인(점검표)은 그대로 가운데 창 — 멈춰서 확인', s.modal && !s.docked && await pa.locator('#dlg[open] #ncFileName').isVisible(), JSON.stringify(s));
+    await pa.click('#dlg .dhead button[aria-label="닫기"]'); await sleep(200);
+    // 숨긴 속성 패널도 아이콘을 누르면 다시 나타남
+    await pa.click('#togR'); await sleep(200); await pa.click('#railCheck'); await sleep(250);
+    ok('[V0.8] 속성 패널을 숨긴 상태에서 아이콘을 누르면 패널이 다시 나타남', await pa.locator('#right').isVisible() && (await st8()).dock === 'drawer');
+    await pa.click('#railProps'); await sleep(200);
+    // 좁은 화면 높이에서도 아이콘 9개가 모두 보임
+    await pa.setViewportSize({ width: 1280, height: 600 }); await sleep(250);
+    ok('[V0.8] 창 높이 600 에서도 아이콘 9개가 잘리지 않음', await pa.evaluate(() => { const r = document.querySelector('#rail').getBoundingClientRect(); return [...document.querySelectorAll('#rail .rbtn')].every(b => { const q = b.getBoundingClientRect(); return q.top >= r.top - 1 && q.bottom <= r.bottom + 1; }); }));
+    await pa.setViewportSize({ width: 1440, height: 900 }); await sleep(200);
+    // 모두 펼쳐 보기 = 예전 배치
+    await pa.evaluate(() => window.__PCAM_UI__.setDense(true)); await sleep(200);
+    await pa.click('#railCheck'); await sleep(250);
+    const dn = await pa.evaluate(() => ({ app: document.querySelector('#bottom').parentElement.id, open: document.querySelector('#app').classList.contains('drawer-open'), props: document.querySelector('#rightBody').getBoundingClientRect().width > 0 }));
+    await pa.click('#btnTools'); await sleep(250);
+    s = await st8();
+    ok('[V0.8] 모두 펼쳐 보기: 검증은 아래 서랍(속성과 함께 보임), 장비·공구는 가운데 창(공구 표)', dn.app === 'app' && dn.open && dn.props && s.modal && (await pa.locator('#dlg table.tbl').count()) > 0, JSON.stringify([dn, s]));
+    await pa.click('#dlg .dhead button[aria-label="닫기"]'); await sleep(150);
+    await pa.evaluate(() => window.__PCAM_UI__.setDense(false)); await sleep(200);
+    ok('[V0.8] 오른쪽 패널 화면 오류 없음', ea.length === 0, ea.join('|'));
+    if (SHOT) { await pa.click('#btnTools'); await sleep(200); await pa.screenshot({ path: path.join(SHOT, 'e2e-9-v08-dock.png') }); }
+    await c10.close();
+
+    // 시작 비밀번호 (안내 창을 건너뛰지 않는 새 브라우저)
+    const c11 = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+    const pl = await c11.newPage(); const el = []; pl.on('pageerror', e => el.push(e.message));
+    pl.on('dialog', d => { if (d.type() === 'prompt') d.accept('지우기'); else d.accept(); });
+    await pl.goto('file://' + HTML); await sleep(900);
+    ok('[V0.8] 처음 열면 [시작 비밀번호 만들기] 안내 (나중에 가능)', /시작 비밀번호 만들기/.test(await pl.textContent('#dlg2[open] h2').catch(() => '')) && await pl.locator('#dlg2 .dfoot button:has-text("나중에")').isVisible());
+    await pl.fill('#lpw1', 'ab'); await pl.fill('#lpw2', 'ab'); await pl.click('#dlg2 .dfoot button.primary'); await sleep(400);
+    ok('[V0.8] 너무 짧은 비밀번호는 거절', await pl.locator('#dlg2[open]').count() === 1 && !(await pl.evaluate(() => localStorage.getItem('pcam.lock.v1'))));
+    await pl.fill('#lpw1', 'cam2026'); await pl.fill('#lpw2', 'cam2026'); await pl.click('#dlg2 .dfoot button.primary'); await sleep(900);
+    const stored = await pl.evaluate(() => { const all = JSON.stringify(Object.assign({}, localStorage)), r = JSON.parse(localStorage.getItem('pcam.lock.v1')); return { keys: Object.keys(r).sort().join(','), plain: all.includes('cam2026'), inDb: (localStorage.getItem('pcam.db.v1') || '').includes('"hash"') && (localStorage.getItem('pcam.db.v1') || '').includes(r.hash) }; });
+    ok('[V0.8] 비밀번호 원문은 저장하지 않음 (해시·소금만, 프로젝트 저장 데이터와 분리)', stored.keys === 'fails,hash,iter,lockUntil,salt,v' && !stored.plain && !stored.inDb, JSON.stringify(stored));
+    const dlb = pl.waitForEvent('download'); await pl.click('#btnSettings'); await sleep(200); await pl.click('#dlg button.wide.primary:has-text("전체 백업")'); const bk = await dlb;
+    const bkTxt = fs.readFileSync(await bk.path(), 'utf8');
+    ok('[V0.8] 전체 백업 파일에 비밀번호 정보 없음', !/cam2026/.test(bkTxt) && !/pcam\.lock|"salt"|"iter"/.test(bkTxt));
+    ok('[V0.8] 설정에 시작 비밀번호 [바꾸기]·[지금 잠그기]·[끄기]', /켜짐/.test(await pl.textContent('#dlg .setrow >> nth=0')) && (await pl.locator('#dlg .setrow >> nth=0').locator('button').count()) === 3);
+    const pl2 = await c11.newPage(); pl2.on('pageerror', e => el.push(e.message)); pl2.on('dialog', d => { if (d.type() === 'prompt') d.accept('지우기'); else d.accept(); });
+    await pl2.goto('file://' + HTML); await sleep(700);
+    const lk = await pl2.evaluate(() => ({ locked: document.body.classList.contains('locked'), app: getComputedStyle(document.querySelector('#app')).visibility, dlg: document.querySelector('#lockDlg').open }));
+    ok('[V0.8] 다시 열면 잠금 화면 — 앱 화면이 가려짐', lk.locked && lk.app === 'hidden' && lk.dlg, JSON.stringify(lk));
+    await pl2.fill('#lockPw', 'wrong-pw'); await pl2.click('#lockGo'); await sleep(700);
+    await pl2.keyboard.press('Escape'); await sleep(200);
+    ok('[V0.8] 틀린 비밀번호 → 안내, Esc 로도 열리지 않음', /틀렸습니다 \(1\/5\)/.test(await pl2.textContent('#lockMsg')) && await pl2.evaluate(() => document.body.classList.contains('locked') && document.querySelector('#lockDlg').open));
+    await pl2.fill('#lockPw', 'cam2026'); await pl2.press('#lockPw', 'Enter'); await sleep(800);
+    ok('[V0.8] 맞는 비밀번호 → 들어감', await pl2.evaluate(() => !document.body.classList.contains('locked') && !document.querySelector('#lockDlg').open) && await pl2.locator('#tree .titem').first().isVisible());
+    await pl2.reload(); await sleep(600);
+    ok('[V0.8] 같은 탭에서 새로 고침은 다시 묻지 않음', await pl2.evaluate(() => !document.body.classList.contains('locked')));
+    await pl2.click('#btnSettings'); await sleep(200); await pl2.click('#dlg .setrow button:has-text("지금 잠그기")'); await sleep(300);
+    ok('[V0.8] [지금 잠그기] → 바로 잠금', await pl2.evaluate(() => document.body.classList.contains('locked')));
+    for (let i = 0; i < 5; i++) { await pl2.fill('#lockPw', 'x' + i).catch(() => { }); await pl2.click('#lockGo').catch(() => { }); await sleep(450); }
+    ok('[V0.8] 5번 틀리면 잠시 잠김 (입력 막힘)', await pl2.evaluate(() => document.querySelector('#lockPw').disabled && /잠겼습니다/.test(document.querySelector('#lockMsg').textContent)));
+    await pl2.click('.lk-forgot summary'); await sleep(100); await pl2.click('#lockReset'); await sleep(500);
+    ok('[V0.8] [비밀번호를 잊었어요] → 지우기: 잠금 해제 · 실가공 승인 해제 · 프로젝트는 그대로', await pl2.evaluate(() => !document.body.classList.contains('locked') && !localStorage.getItem('pcam.lock.v1') && window.__PCAM_UI__.P.groups.length === 2 && window.__PCAM_UI__.DB.machines.every(m => !m.approvals.length)));
+    ok('[V0.8] 시작 비밀번호 화면 오류 없음', el.length === 0, el.join('|'));
+    await c11.close();
+
+    // 휴대폰: ⋯ 메뉴 → 오른쪽 패널 화면이 전체 화면으로
+    const m10 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const pm = await m10.newPage(); const em = []; pm.on('pageerror', e => em.push(e.message)); pm.on('dialog', d => d.accept());
+    await pm.goto('file://' + HTML); await sleep(500);
+    await nolock(pm);
+    await pm.click('#btnMore'); await sleep(200); await pm.click('#ctxmenu button:has-text("장비·공구")'); await sleep(350);
+    const mt = await pm.evaluate(() => { const d = document.querySelector('#dlg'), r = d.getBoundingClientRect(); return { docked: d.open && d.classList.contains('docked'), w: Math.round(r.width), rail: getComputedStyle(document.querySelector('#rail')).display, hs: document.documentElement.scrollWidth > innerWidth + 1, nav: document.querySelector('#mnav').getBoundingClientRect().height > 0 }; });
+    ok('[V0.8] 휴대폰: ⋯ → 장비·공구가 전체 화면(아래 탭 유지), 아이콘 줄은 숨김, 가로 스크롤 없음', mt.docked && mt.w >= 380 && mt.rail === 'none' && !mt.hs && mt.nav, JSON.stringify(mt));
+    await pm.click('#dlg .tabs3 button:has-text("공구")'); await sleep(250); await pm.click('#dlg .drow.tool >> nth=1'); await sleep(250);
+    ok('[V0.8] 휴대폰: 공구 줄 펼치기 · 입력칸 44px', await pm.evaluate(() => { const i = document.querySelector('#dlg .tdetail input'); return !!i && i.getBoundingClientRect().height >= 44 && document.documentElement.scrollWidth <= innerWidth + 1; }));
+    await pm.click('#mnav button[data-m=bottom]'); await sleep(300);
+    ok('[V0.8] 휴대폰: [검증·코드] 탭 → 검증 결과 (장비·공구 화면은 닫힘)', await pm.locator('#bottomBody .todo').isVisible() && await pm.evaluate(() => !document.querySelector('#dlg').open));
+    await pm.click('#mnav button[data-m=right]'); await sleep(250);
+    ok('[V0.8] 휴대폰: [속성] 탭 → 속성', await pm.locator('#rightBody').isVisible());
+    ok('[V0.8] 휴대폰: 오류 없음', em.length === 0, em.join('|'));
+    await m10.close();
   }
 
   await browser.close();
