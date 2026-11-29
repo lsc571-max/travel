@@ -985,7 +985,7 @@ dialog.narrow{width:min(420px,92vw)}
 #toolDup svg{flex:none;width:18px;height:18px;margin-top:2px}
 .samplebox{margin:10px 0 2px}
 .samplebtn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px dashed var(--brand);background:var(--brand-soft);color:var(--text)}
-.samplebtn .tile{--k:var(--brand);--on:#fff}
+.samplebtn .tile{--k:var(--brand);--on:var(--brand-ink)}
 .samplebtn b{display:block;font-size:1rem}
 .samplebtn small{display:block;color:var(--text2);line-height:1.4}
 
@@ -999,7 +999,7 @@ dialog.narrow{width:min(420px,92vw)}
   --brand:#0b6e79;--brand-strong:#085760;--brand-soft:#e0f5f6;
   --ok:#247554;--ok-soft:#e1f9ec;--warn:#97570d;--warn-soft:#fef0dc;--err:#aa3239;--err-soft:#fee6e6;--info:#3364a3;--info-soft:#e9f2ff;
   --sec-pos:#04686c;--sec-pos-bg:#ddf6f7;--sec-opt:#72477f;--sec-opt-bg:#f7eafc;--sec-dd:#506325;--sec-dd-bg:#ebf4dd;--sec-gen:#375998;--sec-gen-bg:#e1ecff;--sec-adv:#4e5c6b;--sec-adv-bg:#eceef0;
-  --nc-com:#505c69;--nc-pg:#121a24;--nc-n:#525960;--nc-gr:#9a4300;--nc-gl:#0a6d37;--nc-ga:#1f53b8;--nc-gc:#7725ab;--nc-gm:#434a6e;--nc-m:#a2215d;--nc-t:#005e66;--nc-sf:#70570f;--nc-ax:#3d4a5a;--nc-pa:#515f6e;--nc-num:#121a24;
+  --nc-com:#505c69;--nc-pg:#121a24;--nc-n:#525960;--nc-gr:#a93800;--nc-gl:#0a6d37;--nc-ga:#1f53b8;--nc-gc:#7725ab;--nc-gm:#434a6e;--nc-m:#a2215d;--nc-t:#005e66;--nc-sf:#665c1a;--nc-ax:#3d4a5a;--nc-pa:#515f6e;--nc-num:#121a24;
   --tn0:#e0728f;--tn0-bg:#fee6e7;--tn0-s:#fed1d3;--tn1:#4f8fe6;--tn1-bg:#deedfe;--tn1-s:#c4e0fe;--tn2:#c79a1a;--tn2-bg:#fbf1ca;--tn2-s:#f4e29e;--tn3:#22a5a3;--tn3-bg:#cff6f5;--tn3-s:#a9edec;--tn4:#9a6fe0;--tn4-bg:#f2e5fe;--tn4-s:#e8d1ff;--tn5:#4fae52;--tn5-bg:#ddf7dc;--tn5-s:#c1eec1;
   --tool-used-bg:#e0f5f6;--tool-used:#0b6e79;
 }
@@ -1095,3 +1095,14 @@ th{overflow-wrap:normal}
 .toolsort .seg button{white-space:nowrap}
 .tmark.used{background:var(--tool-used);color:var(--on)}
 .drow.tool.used .tno{color:var(--brand-strong)}
+
+/* 전문가 최종 보고 반영: 안내 상자는 연한 바탕(색 줄 안에서는 흰 바탕), 오류·경고 줄은 막대 색만 바꿈, 읽는 글 줄바꿈 */
+.note.info{background:var(--info-soft)}.note.warn{background:var(--warn-soft)}.note.error{background:var(--err-soft)}
+.note{border:0;border-left:4px solid var(--nc,var(--line2))}
+details.acc[class*="sec-"][open] .note{background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+details.acc.haserr[open]{box-shadow:inset 4px 0 0 var(--err)}
+details.acc.haswarn[open]{box-shadow:inset 4px 0 0 var(--warn)}
+.note,.dnote,.opinfo,.gloss1 dd,.howto2 p,.safety,.accb small{text-wrap:pretty;word-spacing:.04em}
+.safety li::marker{color:var(--warn)}
+h3,.dsect,details.acc>summary,.drow .tx b{letter-spacing:-.01em}
+#ncText,.ncview,code,pre,textarea{word-break:normal;overflow-wrap:normal}

@@ -9,7 +9,7 @@
   'use strict';
   const P = root.PCAM = root.PCAM || {};
   const VERSION = 'V0.9';
-  const BUILD_DATE = '2026-11-28';
+  const BUILD_DATE = '2026-11-29';
   const EPS = 1e-6;
   const CLAMP_MARGIN = 2;      // 클램프 위 최소 통과 여유(mm)
   const MAX_HOLES = 5000;      // 프로젝트당 최대 홀 수

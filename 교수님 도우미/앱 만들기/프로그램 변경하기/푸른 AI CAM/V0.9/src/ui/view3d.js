@@ -177,7 +177,7 @@
 
     /* ---------- 공구·경로 ---------- */
     // [V0.9] 공구 모양과 색: 날 부분은 종류별 색(눈에 띄게), 자루는 밝은 강철색, 홀더는 어두운 색
-    const TOOL3D = Object.assign({ center: 0x12b886, drill: 0x3b82f6, tap: 0x9b6bff, endmill: 0xff8a1f, facemill: 0xffc60a, chamfer: 0xe64980, reamer: 0x74b816, boring: 0xd9480f, insert: 0x262c35, shank: 0xdfe5ec, holder: 0x323a45 }, (hooks && hooks.toolColors) || {});
+    const TOOL3D = Object.assign({ center: 0x0a9884, drill: 0x2463eb, tap: 0x7446ea, endmill: 0xee5d00, facemill: 0xffc60a, chamfer: 0xd6246e, reamer: 0x5c9c0a, boring: 0xc2410c, insert: 0x262c35, shank: 0xdfe5ec, holder: 0x323a45 }, (hooks && hooks.toolColors) || {});
     api.setToolColors = o => { Object.assign(TOOL3D, o || {}); if (toolGroup) { const no = toolGroup.userData.no; buildTool(tools.get(no) || null); if (toolGroup) toolGroup.userData.no = no; render(); } };
     function buildTool(t) {
       if (toolGroup) { scene.remove(toolGroup); toolGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); toolGroup = null; }
@@ -185,7 +185,8 @@
       toolGroup = new THREE.Group();
       const R = t.dia / 2, L = Math.max(4 * R, Math.min(t.flute || 20, 60));
       const mat = (c, metal, rough) => new THREE.MeshStandardMaterial({ color: c, metalness: metal === undefined ? 0.55 : metal, roughness: rough === undefined ? 0.35 : rough });
-      const cut = mat(TOOL3D[t.type] || TOOL3D.endmill, 0.45, 0.38), shank = mat(TOOL3D.shank, 0.85, 0.28), dark = mat(0x1f2630, 0.3, 0.6);
+      const cut = mat(TOOL3D[t.type] || TOOL3D.endmill, 0.25, 0.45); cut.emissive = new THREE.Color(TOOL3D[t.type] || TOOL3D.endmill); cut.emissiveIntensity = 0.18; // 환경맵이 없어 금속성이 높으면 검게 보임 → 낮은 금속성 + 약한 자체 발광
+      const shank = mat(TOOL3D.shank, 0.45, 0.5), dark = mat(0x1f2630, 0.3, 0.6);
       const add = (geo, m, y, fn) => { const o = new THREE.Mesh(geo, m); o.position.y = y; if (fn) fn(o); toolGroup.add(o); return o; };
       const cyl = (r0, r1, h, seg) => new THREE.CylinderGeometry(r0, r1, h, seg || 32);
       // 날 홈(플루트) 느낌: 날 부분 둘레에 어두운 세로 띠
@@ -329,6 +330,7 @@
     api.isPlaying = () => playing;
     api.seek = t => { if (!sim) return; advanceTo(Math.max(0, Math.min(total, t))); };
     api.finish = () => { api.pause(); api.seek(total); };
+    api.time = () => simT; // [V0.9] 지금 재생 위치(초) — 고른 공정만 재생하는지 확인용
     api.setSpeed = s => { speed = s; };
     api.stepOp = dir => { // 다음/이전 공구 교환 지점으로
       if (!tl.length) return;
