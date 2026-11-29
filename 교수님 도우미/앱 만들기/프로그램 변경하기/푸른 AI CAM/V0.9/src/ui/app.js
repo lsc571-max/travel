@@ -129,6 +129,8 @@
   };
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  // [V0.9 검토] 화면에 보여 주는 글: 영문·숫자 뒤에 띄어 쓴 조사("TEST 가", "Z0 을")가 줄 머리에 혼자 떨어지지 않게 그 공백을 줄바꿈 없는 공백으로
+  const nbj = t => esc(t).replace(/([A-Za-z0-9)\]%°]) (은|는|이|가|을|를|의|에|로|와|과|도|만)(?=[\s.,)]|$)/g, '$1\u00a0$2');
   const uf = v => String(C.fmt(v)).replace(/\.$/, ''); // 화면 표시용 숫자 (NC 의 끝 소수점 제거)
   const fmtN = v => (C.isNum(v) ? String(C.r3(v)) : '');
   const ico = (id, cls) => '<svg' + (cls ? ' class="' + cls + '"' : '') + '><use href="#' + id + '"/></svg>';
@@ -861,7 +863,7 @@
       rows += '<div class="genrow"><span class="num" style="background:' + col + ';color:' + onColor(col) + '">' + (i + 1) + '</span><span class="nm">' + esc(C.opLabel(op, m)) + '</span><small>' + (d ? '끝 Z' + uf(d.z) + ' · ' : '') + 'S' + c.rpm + ' F' + c.feed + extra + '</small></div>';
     });
     const noteList = []; // 오류·경고 안내 (입력칸 아래에 이미 같은 말이 붙었으면 groupBody0 에서 뺌)
-    res.notes.forEach(n => { const s = '<div class="note ' + n.level + '">' + (n.level === 'error' ? '✖ ' : n.level === 'warn' ? '⚠ ' : 'ℹ ') + esc(n.msg) + '</div>'; if (n.level === 'info') info += s; else noteList.push({ msg: n.msg, html: s }); });
+    res.notes.forEach(n => { const s = '<div class="note ' + n.level + '">' + (n.level === 'error' ? '✖ ' : n.level === 'warn' ? '⚠ ' : 'ℹ ') + nbj(n.msg) + '</div>'; if (n.level === 'info') info += s; else noteList.push({ msg: n.msg, html: s }); });
     res.missing.forEach(mm => {
       const lbl = mm.type === 'tap' ? '탭 M' + mm.dia + '×' + mm.pitch : mm.type === 'center' ? '센터 드릴' : mm.type === 'endmill' ? '평 엔드밀 Ø' + mm.dia : mm.type === 'facemill' ? '페이스밀 Ø' + mm.dia : mm.type === 'chamfer' ? '모따기 공구 Ø' + mm.dia + ' 90°' : '드릴 Ø' + mm.dia;
       alerts += '<div class="row" style="margin-top:6px">' + u.btn(ico('i-plus') + '공구 추가: ' + lbl, () => {
@@ -1038,7 +1040,9 @@
     S.V.plan.steps.forEach(st => { if (!st.ref && !st.top) return; st.refs.forEach(rf => { if (rf.gid !== g.id) return; const op = g.ops.find(o => o.id === rf.opId); if (!op) return; const n = st.holes.filter(h => h.gid === g.id).length; const k = st.type + '|' + st.ref + '|' + st.top; if (!rows.has(k)) rows.set(k, { st, op, n }); }); });
     if (!rows.size) return '';
     let h = '<div class="note info refnote"><b>먼저 가공된 바닥 기준</b> <span class="rsub">(깊이 기준: 자동)</span><ul class="reflist">';
-    rows.forEach(({ st, n }) => { h += '<li><span class="rn">' + esc(C.OP_TYPES[st.type].label) + ' · 위치 ' + n + '개:</span> <span class="rv"><span>기준면 Z' + uf(st.ref || 0) + '</span>' + (st.top ? ' · <span>이미 깎인 면 Z' + uf(st.top) + ' 에서 시작</span>' : '') + ' → <span>실제 끝 <b>Z' + uf(st.z) + '</b></span> · <span>R점 Z' + uf(st.r) + '</span></span></li>'; });
+    // 값이 같은 공정(황삭·바닥 정삭·측벽 정삭…)은 한 줄로 묶음
+    const merged = new Map(); rows.forEach(({ st, n }) => { const k = [st.ref || 0, st.top || 0, st.z, st.r, n].join('|'); if (!merged.has(k)) merged.set(k, { st, n, names: [] }); merged.get(k).names.push(C.OP_TYPES[st.type].label); });
+    merged.forEach(({ st, n, names }) => { h += '<li><span class="rn">' + esc(names.join(' · ')) + ' · 위치 ' + n + '개:</span> <span class="rv"><span>기준면 Z' + uf(st.ref || 0) + '</span>' + (st.top ? ' · <span>이미 깎인 면 Z' + uf(st.top) + ' 에서 시작</span>' : '') + ' → <span>실제 끝 <b>Z' + uf(st.z) + '</b></span> · <span>R점 Z' + uf(st.r) + '</span></span></li>'; });
     return h + '</ul><small>입력한 깊이는 그 바닥에서부터 잰 값입니다 (예: 포켓 10mm 안의 구멍 깊이 8 → 실제 Z' + '−18). [원점·NC 출력]의 깊이 기준에서 바꿀 수 있습니다.</small></div>';
   }
   function depthDiagram(g) {
@@ -1260,7 +1264,7 @@
     if (!P.groups.length) todo.length = 0;
     // [V0.8] 오른쪽 패널: 지금 할 일 하나를 큰 버튼으로 (오류가 있으면 첫 오류로, 통과면 NC 저장)
     if (!DENSE() && P.groups.length) { const fe = todo.find(t => t.lv === 'err'); h += fe ? '<button type="button" class="wide primary" id="chkGo" data-a="' + fe.a + '">오류 고치러 가기</button>' : ds.ok ? '<button type="button" class="wide primary" id="chkGo" data-a="' + regActFn(() => doDownload()) + '">' + ico('i-save') + 'NC 저장</button>' : ''; }
-    h += '<div class="todo"><b>' + (todo.length ? '확인할 내용 ' + todo.length + '건' : (P.groups.length ? '확인할 내용 없음' : '아직 가공이 없습니다 — 왼쪽 [+ 가공 추가]에서 가공을 고르세요.')) + '</b>' + (todo.length ? '<ul>' + todo.slice(0, 60).map(t => '<li class="' + t.lv + '" data-a="' + t.a + '" role="button" tabindex="0">' + (t.lv === 'err' ? '✖ ' : '⚠ ') + esc(t.msg) + '</li>').join('') + '</ul>' + (todo.length > 60 ? '<small>그 외 ' + (todo.length - 60) + '건은 아래 상세에서 확인</small>' : '') : '') + '</div>';
+    h += '<div class="todo"><b>' + (todo.length ? '확인할 내용 ' + todo.length + '건' : (P.groups.length ? '확인할 내용 없음' : '아직 가공이 없습니다 — 왼쪽 [+ 가공 추가]에서 가공을 고르세요.')) + '</b>' + (todo.length ? '<ul>' + todo.slice(0, 60).map(t => '<li class="' + t.lv + '" data-a="' + t.a + '" role="button" tabindex="0"><i class="mk" aria-hidden="true">' + (t.lv === 'err' ? '✖' : '⚠') + '</i>' + nbj(t.msg) + '</li>').join('') + '</ul>' + (todo.length > 60 ? '<small>그 외 ' + (todo.length - 60) + '건은 아래 상세에서 확인</small>' : '') : '') + '</div>';
     h += '<details class="sect2" data-sec="chkdetail"' + (S.openSec.chkdetail ? ' open' : '') + '><summary>검증 상세 (11개 항목 · 독립 NC 해석 · 5단계 절차)</summary>';
     h += '<div class="chkcols"><div><b>모델 검증 (11개 항목)</b>';
     C.CHECKS.forEach(ck => {
@@ -1311,7 +1315,7 @@
     if (!line) return;
     if (!DENSE() && !S.nc.edited) { // [V0.9] 색 구분 보기
       const sec = ncSections(), op = sec.opOf[line], sel = ncSelOps(sec);
-      if (sel.length && !(op > 0 && sel.includes(op))) { S.ncSel = []; renderBottom(); }
+      if (sel.length && !(op > 0 && sel.includes(op))) { S.ncSel = []; S.ncSelSig = null; applySimSel(false); if (S.vmode === '3d') renderVTools(); renderBottom(); }
       const r = $('#ncView .ncl[data-ln="' + line + '"]'); if (!r) return;
       document.querySelectorAll('#ncView .ncl.cur').forEach(x => x.classList.remove('cur')); r.classList.add('cur'); r.scrollIntoView({ block: 'center' }); $('#ncView').focus({ preventScroll: true });
       return;
@@ -1337,17 +1341,17 @@
         cur = +m[1]; const st = steps.find(x => x.idx === cur), tm = /\bT(\d+)\b/.exec(l);
         ops.push({ idx: cur, l0: i + 1, l1: i + 1, toolNo: st ? st.toolNo : tm ? +tm[1] : 0, type: st ? st.type : '', label: st ? C.OP_TYPES[st.type].label : l.replace(/^[^(]*\(|\)\s*$/g, '').slice(0, 24), gids: st ? [...new Set(st.refs.map(r => r.gid))] : [] });
       }
-      if (cur > 0 && i > lines.length - 4 && /^(M30|M02|%)\s*$/.test(l)) cur = -1; // 끝맺음 (M30 · %)
+      if (cur > 0 && i > lines.length - 4 && /^(?:N\d+\s+)?(?:M30|M02)\s*$|^%\s*$/.test(l)) cur = -1; // 끝맺음 (M30 · %)
       opOf[i + 1] = cur; if (cur > 0) ops[ops.length - 1].l1 = i + 1;
     });
-    const tint = new Map(); ops.forEach(o => { if (!tint.has(o.toolNo)) tint.set(o.toolNo, tint.size % 6); o.tint = tint.get(o.toolNo); });
+    const tint = new Map(); ops.forEach(o => { if (!tint.has(o.toolNo)) tint.set(o.toolNo, tint.size % 8); o.tint = tint.get(o.toolNo); });
     ncSecSrc = text; ncSec = { lines, opOf, ops, byIdx: new Map(ops.map(o => [o.idx, o])) };
     return ncSec;
   }
   const NC_CYCLE = new Set([73, 74, 76, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 98, 99]);
   // 한 줄을 색 구분용 조각으로: 주석 / 프로그램 번호 / N / G(급속·직선·원호·사이클·그 밖) / M / T / S·F / 좌표
   function ncTokens(l) {
-    const re = /(\([^)]*\)?)|(%)|(O\d+)|(N\d+)|(G\d+(?:\.\d+)?)|(M\d+)|(T\d+)|([SF])(-?\d*\.?\d+)|([XYZRQPIJKHD])(-?\d*\.?\d*)|(\s+)|([^\s(]+)/g;
+    const re = /(\([^)]*\)?)|(%)|(O\d+)|(N\d+)|(G\d+(?:\.\d+)?)|(M\d+)|(T\d+)|([SF])(-?(?:\d+\.?\d*|\.\d+))|([XYZRQPIJKHD])(-?\d*\.?\d*)|(\s+)|([^\s(]+)/g;
     let out = '', m;
     while ((m = re.exec(l))) {
       if (m[1]) out += '<span class="' + (/^\(OP\d+ /.test(m[1]) ? 'cop' : /TEST|NOT VERIFIED/.test(m[1]) ? 'cm ct' : 'cm') + '">' + esc(m[1]) + '</span>';
@@ -1362,12 +1366,20 @@
     }
     return out;
   }
-  const ncSelOps = sec => (S.ncSel || []).filter(i => sec.byIdx.has(i)); // 지금 NC 에 없는 번호는 버림
+  // 고른 공정은 '그때의 공정 구성'에만 유효: 가공을 지우거나 프로젝트를 바꿔 공정 번호의 뜻이 달라지면 선택을 비움 (다른 공정을 가리키지 않게)
+  const planSig = () => (S.V && S.V.plan ? S.V.plan.steps.map(s => s.type + ':' + s.toolNo + ':' + s.refs.map(r => r.gid).join('+')).join('|') : '') + '#' + (P ? P.id : '');
+  function ncSelOps(sec) {
+    if (!S.ncSel || !S.ncSel.length) return [];
+    const sig = planSig();
+    if (S.ncSelSig === undefined || S.ncSelSig === null) S.ncSelSig = sig;
+    else if (S.ncSelSig !== sig) { S.ncSel = []; S.ncSelSig = null; return []; }
+    return S.ncSel.filter(i => sec.byIdx.has(i));
+  }
   function ncViewHTML(u) {
     const sec = ncSections(), sel = ncSelOps(sec), all = !sel.length, tm = C.toolMap(machine());
     const g = curGroup(), mine = g ? sec.ops.filter(o => o.gids.includes(g.id)).map(o => o.idx) : [];
     const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
-    const setSel = arr => { S.ncSel = arr; S.ncScroll = 0; if (S.vmode === '3d') { applySimSel(false); renderVTools(); } renderBottom(); }; // 3D 재생 범위도 같이 바뀜
+    const setSel = arr => { S.ncSel = arr; S.ncSelSig = planSig(); S.ncScroll = 0; applySimSel(false); if (S.vmode === '3d') renderVTools(); renderBottom(); }; // 3D 재생 범위도 같이 바뀜 (3D 를 보고 있지 않아도)
     // 골라 보기 칩: 전체 · (왼쪽에서 고른 가공) · 공정마다 하나 (여러 개 고를 수 있음)
     let chips = '<div class="ncfilter" role="group" aria-label="볼 공정 고르기">' + u.btn('전체', () => setSel([]), 'chip' + (all ? ' on' : ''), 'aria-pressed="' + all + '" title="머리말부터 끝까지 전체 G코드"');
     if (mine.length && mine.length < sec.ops.length) chips += u.btn('고른 가공 <small>' + esc(g.name) + '</small>', () => setSel(mine), 'chip' + (!all && same(sel, mine) ? ' on' : ''), 'title="왼쪽 목록에서 고른 가공의 공정만"');
@@ -1386,15 +1398,29 @@
       if (all || (o && sel.includes(op))) { let rows = ''; for (let k = i; k < j; k++) rows += row(sec.lines[k], k); body += '<div class="ncs' + (o ? ' tn' + o.tint : op < 0 ? ' tail' : ' head') + '"' + (o ? ' data-op="' + op + '"' : '') + '>' + rows + '</div>'; }
       i = j;
     }
-    const shown = all ? '' : '<div class="ncnote">공정 ' + sec.ops.length + '개 중 <b>' + sel.length + '개</b>만 보는 중 · 저장과 복사는 언제나 전체 NC 입니다</div>';
+    const shown = all ? '' : '<div class="ncnote">공정 ' + sec.ops.length + '개 중 <b>' + sel.length + '개</b>만 보는 중 · [전체 복사]와 NC 저장은 언제나 전체 NC 입니다</div>';
     return (sec.ops.length ? chips : '') + shown + '<div class="ncview' + (big ? ' plain' : '') + '" id="ncView" tabindex="0" role="document" aria-label="G코드 (읽기 전용)">' + body + '</div>';
   }
+  // [V0.9 검토] 선택이 G코드 보기와 겹치면: ① 검증을 통과하지 못한 G코드는 복사 차단 ② 골라 보는 중(일부만 보임)이면 '부분 복사' 경고
+  document.addEventListener('copy', e => {
+    const v = $('#ncView'), sel = window.getSelection && window.getSelection();
+    if (!v || !sel || !sel.rangeCount || sel.isCollapsed) return;
+    let hit = false; for (let i = 0; i < sel.rangeCount; i++) { if (sel.getRangeAt(i).intersectsNode(v)) { hit = true; break; } }
+    if (!hit) return;
+    const st = downloadState();
+    if (!st.ok) { e.preventDefault(); beep(); toast('복사 차단: ' + st.why + ' (검증을 통과한 G코드만 복사할 수 있습니다)', 'err'); return; }
+    const sec = ncSections(), part = ncSelOps(sec).length > 0, whole = !part && String(sel).replace(/\r/g, '').includes(S.nc.text);
+    if (!whole) toast(part ? '고른 공정만 복사했습니다 — 머리말·TEST 표시·M30 이 없는 부분입니다. 장비에는 [전체 복사]나 [NC 저장]으로 넣으세요.' : '일부만 복사했습니다. 장비에는 [전체 복사]나 [NC 저장]으로 넣으세요.', 'warn');
+  });
   function bindNcView() {
     const v = $('#ncView'); if (!v) return;
+    const fl = document.querySelector('.ncfilter'), on = fl && fl.querySelector('.chip.on[data-op]'); if (on && fl.scrollHeight > fl.clientHeight) fl.scrollTop = Math.max(0, on.offsetTop - fl.offsetTop - 40); // 고른 칩이 보이게
     if (S.ncScroll) v.scrollTop = S.ncScroll;
     v.addEventListener('scroll', () => { S.ncScroll = v.scrollTop; });
     // 검증을 통과하지 못한 G코드는 골라서 복사하는 것도 막음 (복사 버튼과 같은 기준)
-    v.addEventListener('copy', e => { const st = downloadState(); if (!st.ok) { e.preventDefault(); beep(); toast('복사 차단: ' + st.why + ' (검증을 통과한 G코드만 복사할 수 있습니다)', 'err'); } });
+    // (복사 막기는 문서 전체에서 처리 — 아래 ncCopyGuard: 뷰어 밖에서 시작한 선택·Ctrl+A 도 포함)
+    // 뷰어 안에서 Ctrl+A = G코드만 전체 선택 (화면 전체가 아니라)
+    v.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); e.stopPropagation(); const r = document.createRange(); r.selectNodeContents(v); const s0 = window.getSelection(); s0.removeAllRanges(); s0.addRange(r); } });
     // 줄을 누르면 3D 시뮬레이션이 그 위치로
     v.addEventListener('click', e => {
       const r = e.target.closest && e.target.closest('.ncl'); if (!r || String(window.getSelection && window.getSelection())) return;
@@ -1403,6 +1429,7 @@
       const i = S.sim.motions.findIndex(mv => mv.line >= ln); if (i < 0) return;
       if (S.vmode !== '3d') { S.vmode = '3d'; renderAll(); const r2 = $('#ncView .ncl[data-ln="' + ln + '"]'); if (r2) r2.classList.add('cur'); }
       V3.pause(); V3.seek(S.sim.tl[i].t1);
+      const nv = $('#ncView'); if (nv) nv.focus({ preventScroll: true }); // 화면을 다시 그려도 포커스는 G코드 보기에 (Delete·Ctrl+D 가 가공 목록으로 가지 않게)
     });
   }
   function bottomCode() {
@@ -1417,7 +1444,7 @@
       }, 'sm' + (S.nc.edited ? ' on' : '')) +
       (S.nc.edited ? u.btn(DENSE() ? '✔ 수정본 재검증' : '수정본 재검증', () => { reverify(); }, 'sm primary') : '') +
       u.btn(ico('i-save') + 'NC 저장', () => doDownload(), ds.ok ? 'sm primary' : 'sm') +
-      '<small>' + (S.nc.edited ? (S.nc.editVerify ? (S.nc.editVerify.errors.length ? '<span style="color:var(--err)">재검증 오류 ' + S.nc.editVerify.errors.length + '건</span>' : '<span style="color:var(--ok)">재검증 통과</span>') : '<span style="color:var(--warn)">수정됨 · 재검증 필요</span>') : (S.nc.blocked ? esc(S.nc.blocked) : (text.split('\n').length + '줄 · 설정 변경 시 자동 갱신 · 줄을 누르면 3D 시뮬레이션이 그 위치로 이동'))) + '</small></div>';
+      '<small>' + (S.nc.edited ? (S.nc.editVerify ? (S.nc.editVerify.errors.length ? '<span style="color:var(--err)">재검증 오류 ' + S.nc.editVerify.errors.length + '건</span>' : '<span style="color:var(--ok)">재검증 통과</span>') : '<span style="color:var(--warn)">수정됨 · 재검증 필요</span>') : (S.nc.blocked ? esc(S.nc.blocked) : (text.split('\n').length + '줄 · 설정 변경 시 자동 갱신 · 3D 화면에서 줄을 누르면 그 위치로 이동'))) + '</small></div>';
     if (!DENSE() && !S.nc.edited && text) return h + ncViewHTML(u); // [V0.9] 색 구분 · 공구별 배경 · 골라 보기 (읽기 전용)
     h += '<div class="codewrap"><div class="gutter" id="ncGutter"></div><textarea id="ncText" spellcheck="false" aria-label="G코드" ' + (S.nc.edited ? 'class="edited"' : 'readonly') + '>' + esc(text) + '</textarea></div>';
     return h;
@@ -1579,12 +1606,13 @@
       const secBody = '<div class="seg wrap" role="radiogroup" aria-label="단면 방향">' + [[false, '끔'], ['y', '앞에서 (Y)'], ['x', '옆에서 (X)'], ['q', '모서리 ¼']].map(o => u.btn(o[1], () => setSec(o[0]), (sm || false) === o[0] ? 'on' : '', 'role="radio" aria-checked="' + ((sm || false) === o[0]) + '"')).join('') + '</div>' +
         (sm ? (sm !== 'x' ? rng('y', sp.r.y0, sp.r.y1) : '') + (sm !== 'y' ? rng('x', sp.r.x0, sp.r.x1) : '') + '<div class="row">' + u.btn('고른 위치로', () => { S.sim.secPos = null; applySection(); renderVTools(); }, 'sm', 'title="자르는 위치를 고른 가공의 위치로 되돌림"') + '</div>' : '') +
         '<small>소재를 잘라 구멍·포켓 깊이를 옆에서 봅니다.</small>';
-      const secLbl = sm === 'y' ? '단면: 앞(Y)' : sm === 'x' ? '단면: 옆(X)' : sm === 'q' ? '단면: 모서리' : '단면 보기';
+      const secLbl = S.vn >= 1 ? (sm === 'y' ? '단면 Y' : sm === 'x' ? '단면 X' : sm === 'q' ? '단면 ¼' : '단면') : sm === 'y' ? '단면: 앞(Y)' : sm === 'x' ? '단면: 옆(X)' : sm === 'q' ? '단면: 모서리' : '단면 보기';
       const secPop = popMenu('vsec3', secLbl, '단면 보기: 앞에서(Y) · 옆에서(X) · 모서리', secBody).replace('<details class="pop"', '<details class="pop txt' + (sm ? ' act' : '') + '"');
       const nsel = ncSelOps(ncSections()).length, nops = ncSections().ops.length;
-      const opPop = popMenu('vops3', nsel ? '공정 ' + nsel + '/' + nops : '공정: 전체', '재생할 공정 고르기 (전체 · 하나 · 여러 개)', opChooser(u)).replace('<details class="pop"', '<details class="pop txt' + (nsel ? ' act' : '') + '"');
+      const selOps = ncSelOps(ncSections()), one = selOps.length === 1 ? ncSections().byIdx.get(selOps[0]) : null, narrow = S.vn >= 1;
+      const opPop = popMenu('vops3', one ? (narrow ? '공정 ' + one.idx : '공정: ' + one.idx + ' ' + esc(one.label)) : nsel ? '공정 ' + nsel + '/' + nops : narrow ? '공정' : '공정: 전체', '재생할 공정 고르기 (전체 · 하나 · 여러 개)', opChooser(u)).replace('<details class="pop"', '<details class="pop txt' + (nsel ? ' act' : '') + '"');
       $('#vtools').innerHTML = dense ? views + '<span class="sep"></span>' + paths + res + '<span class="sep"></span>' + sect + secPop.replace('단면 보기</summary>', '단면 방향</summary>') + opPop
-        : '<span class="bgrp">' + views + '</span><span class="sep"></span>' + secPop + opPop + popMenu('vpop3', ico('i-more'), '더 보기: 공구 경로 표시 · 해상도', paths + u.fld('시뮬레이션 해상도', res));
+        : (($('#view').clientWidth || 9999) < 800 ? popMenu('vview3', '보기', '보는 방향: 등각 · 위 · 앞 · 옆', '<div class="row">' + views + '</div>').replace('<details class="pop"', '<details class="pop txt"') : '<span class="bgrp">' + views + '</span><span class="sep"></span>') + secPop + opPop + popMenu('vpop3', ico('i-more'), '더 보기: 공구 경로 표시 · 해상도', paths + u.fld('시뮬레이션 해상도', res));
       document.querySelectorAll('#vtools input[data-sec]').forEach(el => el.addEventListener('input', () => { const p0 = S.sim.secPos = Object.assign({}, S.sim.secPos); p0[el.dataset.sec] = parseFloat(el.value); applySection(); const b2 = $('#secv' + el.dataset.sec); if (b2) b2.textContent = uf(C.r3(parseFloat(el.value))); }));
       $('#viewHint').textContent = '';
       return;
@@ -1730,7 +1758,7 @@
     window.addEventListener('resize', () => { if (S.vmode === '2d') drawView(); });
     if (window.ResizeObserver) new ResizeObserver(() => { if (S.vmode === '2d') drawView(); }).observe($('#canvasWrap'));
     // [V0.8] 가운데 화면 폭에 맞춰 도구 막대를 줄임: 좁으면 탭 이름을 줄이고(vn1), 더 좁으면 맞춤·단면도를 ⋯ 안으로(vn2)
-    if (window.ResizeObserver) new ResizeObserver(() => { const w = $('#view').clientWidth, lv = mobile() || !w ? 0 : w < 480 ? 2 : w < 640 ? 1 : 0; if (lv !== S.vn) { S.vn = lv; $('#view').classList.toggle('vn1', lv >= 1); $('#view').classList.toggle('vn2', lv >= 2); renderVTools(); } }).observe($('#view'));
+    if (window.ResizeObserver) new ResizeObserver(() => { const w = $('#view').clientWidth, lv = mobile() || !w ? 0 : w < 480 ? 2 : w < 640 ? 1 : 0; const wide = w >= 800; if (lv !== S.vn || wide !== S.vwide) { S.vn = lv; S.vwide = wide; $('#view').classList.toggle('vn1', lv >= 1); $('#view').classList.toggle('vn2', lv >= 2); renderVTools(); } }).observe($('#view'));
     window.addEventListener('resize', () => applyLayout());
   }
 
@@ -1752,7 +1780,7 @@
     if (!v.ok) { $('#simbar').innerHTML = ''; $('#hud3').innerHTML = ''; return; }
     const src = simSource(), motions = src && src.motions ? src.motions : [];
     const sig = JSON.stringify([S.nc.edited ? S.nc.editText : S.nc.text, motions.length, P.stock, P.clamps, S.sim.res, machine().tools, machine().rapid]);
-    if (!force && sig === S.sim.sig) return;
+    if (!force && sig === S.sim.sig) { applySimSel(false); return; } // NC 가 그대로여도 고른 공정(재생 범위)은 다시 맞춤
     const stockSig = JSON.stringify(P.stock), keep = S.sim.stockSig === stockSig;
     S.sim.sig = sig; S.sim.stockSig = stockSig; S.sim.motions = motions;
     v.resize();
@@ -1777,7 +1805,8 @@
   // [V0.9] 단면 위치: 직접 옮긴 값 → 고른 위치 → 가공의 첫 위치 → 소재 가운데
   function secPoint() {
     const g = curGroup(), h = g ? (g.holes.find(x => x.id === S.sel.hid) || g.holes[0]) : null, r = C.stockRect(P.stock), p = S.sim.secPos || {};
-    return { x: isFinite(p.x) ? p.x : (h ? h.x : (r.x0 + r.x1) / 2), y: isFinite(p.y) ? p.y : (h ? h.y : (r.y0 + r.y1) / 2), r };
+    const cl = (v, a, b) => Math.max(a, Math.min(b, v)); // 소재 범위 안으로 (다른 프로젝트·소재 크기 변경 뒤에도 소재가 통째로 잘려 사라지지 않게)
+    return { x: cl(isFinite(p.x) ? p.x : (h ? h.x : (r.x0 + r.x1) / 2), r.x0, r.x1), y: cl(isFinite(p.y) ? p.y : (h ? h.y : (r.y0 + r.y1) / 2), r.y0, r.y1), r };
   }
   /* ---------- [V0.9] 고른 공정만: G코드 보기와 3D 재생이 같은 선택(S.ncSel)을 씀 ---------- */
   // 공정 번호 → 시뮬레이션 시간 범위 [t0, t1]
@@ -1797,19 +1826,23 @@
   function renderSimSel() {
     const box = $('#simSel'); if (!box) return;
     const rs = (V3 && V3.ok && V3.ranges()) || null, total = S.sim.total || 1;
-    if (!rs) { box.innerHTML = ''; return; }
+    if (!rs) { box.innerHTML = ''; const i0 = $('#simSelInfo'); if (i0) { i0.hidden = true; i0.innerHTML = ''; } return; }
+    const sec = ncSections(), sel = ncSelOps(sec), dur = rs.reduce((a, r) => a + (r[1] - r[0]), 0);
+    const info = $('#simSelInfo'); if (info) { info.hidden = false; info.innerHTML = '<b>' + (sel.length === 1 && sec.byIdx.get(sel[0]) ? esc(sel[0] + ' ' + sec.byIdx.get(sel[0]).label) : '고른 공정 ' + sel.length + '개') + '</b>만 재생 · ' + clock(dur) + ' <button type="button" class="sm" id="simSelAll" title="전체 공정 재생으로">전체로</button>'; const b0 = $('#simSelAll'); if (b0) b0.onclick = () => setOpSel([], false); }
     let h = '', t = 0; rs.forEach(r => { if (r[0] > t + 1e-9) h += '<i style="left:' + (t / total * 100).toFixed(3) + '%;width:' + ((r[0] - t) / total * 100).toFixed(3) + '%"></i>'; t = Math.max(t, r[1]); });
     if (t < total - 1e-9) h += '<i style="left:' + (t / total * 100).toFixed(3) + '%;width:' + ((total - t) / total * 100).toFixed(3) + '%"></i>';
+    // 고른 구간 표시 (짧은 공정도 보이게 최소 6px)
+    rs.forEach(r => { h += '<u style="left:' + (r[0] / total * 100).toFixed(3) + '%;width:max(6px,' + ((r[1] - r[0]) / total * 100).toFixed(3) + '%)"></u>'; });
     box.innerHTML = h;
   }
-  function setOpSel(arr, seek) { S.ncSel = arr; S.ncScroll = 0; applySimSel(seek !== false); renderVTools(); if (dockMode() === 'drawer' || (DENSE() && S.drawer)) renderBottom(); }
+  function setOpSel(arr, seek) { S.ncSel = arr; S.ncSelSig = planSig(); S.ncScroll = 0; applySimSel(seek !== false); renderVTools(); if (dockMode() === 'drawer' || (DENSE() && S.drawer)) renderBottom(); }
   // 공정 고르기 펼침 (3D 도구 막대)
   function opChooser(u) {
     const sec = ncSections(), sel = ncSelOps(sec), all = !sel.length, g = curGroup(), mine = g ? sec.ops.filter(o => o.gids.includes(g.id)).map(o => o.idx) : [];
     const same = (a, b2) => a.length === b2.length && a.every(x => b2.includes(x));
     let h = '<div class="opch"><div class="row">' + u.btn('전체 공정', () => setOpSel([]), 'sm' + (all ? ' on' : ''), 'aria-pressed="' + all + '"') +
       (mine.length && mine.length < sec.ops.length ? u.btn('고른 가공만', () => setOpSel(mine), 'sm' + (!all && same(sel, mine) ? ' on' : ''), 'title="왼쪽 목록에서 고른 가공(' + esc(g.name) + ')의 공정만"') : '') + '</div>';
-    sec.ops.forEach(o => { const on = sel.includes(o.idx); h += '<label class="chk oprow tn' + o.tint + '"><input type="checkbox" data-k="' + (() => { const k = 'vt:op' + o.idx; binds.set(k, el => setOpSel(el.checked ? sel.concat(o.idx).sort((a, b2) => a - b2) : sel.filter(x => x !== o.idx))); return k; })() + '"' + (on ? ' checked' : '') + '><i class="dot"></i>' + o.idx + ' ' + esc(o.label) + ' <small>T' + String(o.toolNo).padStart(2, '0') + '</small></label>'; });
+    sec.ops.forEach(o => { const on = sel.includes(o.idx); h += '<label class="chk oprow" style="--k:' + (TOOL_BAND[(C.toolMap(machine()).get(o.toolNo) || {}).type] || '#64748b') + '"><input type="checkbox" data-k="' + (() => { const k = 'vt:op' + o.idx; binds.set(k, el => setOpSel(el.checked ? sel.concat(o.idx).sort((a, b2) => a - b2) : sel.filter(x => x !== o.idx))); return k; })() + '"' + (on ? ' checked' : '') + '><i class="dot"></i>' + o.idx + ' ' + esc(o.label) + ' <small>T' + String(o.toolNo).padStart(2, '0') + '</small></label>'; });
     return h + (sec.ops.length ? '<small>고른 공정만 재생합니다. 건너뛴 공정이 깎은 모양은 그대로 반영됩니다. G코드 화면도 같은 공정만 보여 줍니다.</small>' : '<small>공정이 없습니다.</small>') + '</div>';
   }
   function opTicks(tl, mo, total) {
@@ -1836,7 +1869,8 @@
       '<button class="ibtn" id="simEnd" title="가공 완료 상태" aria-label="가공 완료 상태로">' + ico('i-end') + '</button>' +
       '<div class="tline"><div class="bands">' + bands + '</div><div class="simsel" id="simSel"></div>' + opTicks(tl, mo, total) + '<input type="range" id="simRange" min="0" max="1000" step="1" value="1000" aria-label="시뮬레이션 시간 위치"></div>' +
       '<span class="time" id="simTime" title="절삭·이동 시간 (공구 교환 시간은 상태 표시줄 예상 시간에 포함)">' + clock(total) + ' / ' + clock(total) + '</span>' + (S.est ? '<small class="time" title="공구 교환 ' + S.est.changes + '회 × ' + machine().tcSec + '초">+교환 ' + Math.round(S.est.tc) + '초</small>' : '') +
-      '<select id="simSpeed" title="재생 속도" aria-label="재생 속도">' + [1, 2, 5, 10, 25, 50, 100].map(s => '<option value="' + s + '"' + (s === S.sim.speed ? ' selected' : '') + '>' + s + '×</option>').join('') + '</select>';
+      '<select id="simSpeed" title="재생 속도" aria-label="재생 속도">' + [1, 2, 5, 10, 25, 50, 100].map(s => '<option value="' + s + '"' + (s === S.sim.speed ? ' selected' : '') + '>' + s + '×</option>').join('') + '</select>' +
+      '<div class="simselinfo" id="simSelInfo" hidden></div>';
     $('#simPlay').onclick = () => { if (V3.isPlaying()) V3.pause(); else V3.play(); };
     $('#simPrev').onclick = () => { V3.pause(); V3.stepOp(-1); };
     $('#simNext').onclick = () => { V3.pause(); V3.stepOp(1); };
@@ -1855,7 +1889,7 @@
     else if (err) msg = '<div class="box" style="color:var(--err)">✖ NC 검증 오류 ' + err + '건 — 시뮬레이션은 참고용입니다</div>';
     $('#hud3').innerHTML = msg +
       '<div class="box" id="hudTool"><b>공구 없음</b><div class="xyz"><b>X -</b><b>Y -</b><b>Z -</b></div><small>-</small></div>' +
-      '<div class="box aux"><div class="legend">' + leg + '</div><div class="assume" title="실제 NC 를 독립 해석한 이동으로 소재 높이맵(격자 ' + C.r3(Math.sqrt((P.stock.sx * P.stock.sy) / SIM_RES[S.sim.res])) + 'mm 내외)을 깎습니다. 홀더 간섭·가감속·나사산 모양은 반영하지 않습니다.">ⓘ 높이맵 근사 시뮬레이션 · 깊을수록 어둡게</div><div id="hudHover" class="assume">소재 위에 마우스를 올리면 X·Y·Z 표시</div></div>';
+      '<div class="box aux"><div class="legend"><b class="legt">깎인 면 색</b>' + leg + '</div><div class="assume" title="실제 NC 를 독립 해석한 이동으로 소재 높이맵(격자 ' + C.r3(Math.sqrt((P.stock.sx * P.stock.sy) / SIM_RES[S.sim.res])) + 'mm 내외)을 깎습니다. 홀더 간섭·가감속·나사산 모양은 반영하지 않습니다.">ⓘ 높이맵 근사 시뮬레이션 · 깊을수록 어둡게</div><div id="hudHover" class="assume">소재 위에 마우스를 올리면 X·Y·Z 표시</div></div>';
   }
   let capSrc = '', capArr = [];
   function opCaption(line) {
@@ -1964,7 +1998,7 @@
     mk('포켓 모서리 모따기', 'chamfer', C.newMillSpec('chamfer', { shape: 'rect', w: 60, h: 40, cr: 6, side: 'in', cw: 0.5 }), [[75, 50]]);
     return p;
   }
-  function openSample() { const n = sampleProject(); DB.projects[n.id] = n; switchProject(n.id); closeDlg(); toast('예제를 열었습니다. 왼쪽 가공을 눌러 값을 바꿔 보세요.', 'ok'); }
+  function openSample() { const n = sampleProject(); DB.projects[n.id] = n; switchProject(n.id); closeDlg(); const ne = S.V ? S.V.issues.filter(i => i.level === 'error').length : 0; if (ne) toast('예제를 열었습니다. 지금 장비에 없는 공구가 있어 그대로는 NC 를 만들 수 없습니다 — 왼쪽 가공을 눌러 [공구 추가]를 눌러 주세요.', 'warn'); else toast('예제를 열었습니다. 왼쪽 가공을 눌러 값을 바꿔 보세요.', 'ok'); }
   function dupProject(p) { const c = C.normalizeProject(C.clone(p)); c.id = C.uid('p'); c.name = p.name + ' 복사'; c.updatedAt = new Date().toISOString(); DB.projects[c.id] = c; saveDB(true); openProjects(); }
   function delProject(p) {
     if (Object.keys(DB.projects).length < 2) return toast('프로젝트는 최소 1개 필요합니다.', 'err');
@@ -2033,7 +2067,7 @@
     const f = S.toolFilter || 'all', sortBy = DB.settings.toolSort === 'no' ? 'no' : 'used';
     const all = m.tools.slice().sort((a, b) => (sortBy === 'used' ? (used.has(b.no) ? 1 : 0) - (used.has(a.no) ? 1 : 0) : 0) || a.no - b.no), list = all.filter(t => f === 'all' || TOOL_CAT(t) === f);
     // [V0.9] 같은 T 번호가 둘 이상(장비 매거진에서 한 자리에 공구 둘) · 같은 공구가 다른 번호에 또 있음
-    const noCnt = new Map(), sameOf = new Map(), sig = t => [t.type, t.dia, t.type === 'tap' ? t.pitch : '', t.type === 'chamfer' || t.type === 'center' ? t.angle : '', t.mat].join('|'), bySig = new Map();
+    const noCnt = new Map(), sameOf = new Map(), sig = t => [t.type, t.dia, t.type === 'tap' ? t.pitch : '', t.type === 'chamfer' || t.type === 'center' ? t.angle : '', t.mat, t.flute, t.type === 'endmill' || t.type === 'facemill' ? t.z : ''].join('|'), bySig = new Map();
     m.tools.forEach(t => { noCnt.set(t.no, (noCnt.get(t.no) || 0) + 1); const k = sig(t); if (!bySig.has(k)) bySig.set(k, []); bySig.get(k).push(t); });
     bySig.forEach(a => { if (a.length > 1) a.forEach(t => sameOf.set(t, a.filter(x => x !== t && x.no !== t.no).map(x => x.no))); });
     const dupNos = [...noCnt].filter(x => x[1] > 1).map(x => x[0]).sort((a, b) => a - b), nUsed = all.filter(t => used.has(t.no)).length;
@@ -2051,10 +2085,10 @@
     let sepDone = false;
     list.forEach((t, ti) => {
       const open = S.toolOpen === t.no && !(noCnt.get(t.no) > 1 && S.toolOpenI !== undefined && S.toolOpenI !== m.tools.indexOf(t)), noStick = !(t.stick > 0), isUsed = used.has(t.no), dup = noCnt.get(t.no) > 1, same = sameOf.get(t) || [];
-      if (sortBy === 'used' && !isUsed && !sepDone && ti > 0 && nUsed) { h += '<div class="dsect toolsep">쓰지 않는 공구</div>'; sepDone = true; }
+      if (sortBy === 'used' && !isUsed && !sepDone && ti > 0 && used.has(list[ti - 1].no)) { h += '<div class="dsect toolsep">쓰지 않는 공구</div>'; sepDone = true; }
       h += '<div class="drow tool' + (open ? ' sel' : '') + (isUsed ? ' used' : '') + (dup ? ' dup' : '') + '" style="--k:' + (TOOL_BAND[t.type] || '#64748b') + '" role="button" tabindex="0" aria-expanded="' + open + '" data-tno="' + t.no + '" data-a="' + u.act(() => { S.toolOpen = open ? null : t.no; S.toolOpenI = m.tools.indexOf(t); openTools(); }) + '">' +
         '<span class="tno">T' + String(t.no).padStart(2, '0') + '</span><span class="tx"><b>' + esc(C.TOOL_TYPES[t.type] || t.type) + ' Ø' + uf(t.dia) + (t.type === 'tap' ? ' × ' + uf(t.pitch) : '') + '</b><small>날장 ' + uf(t.flute) + (t.mat === 'CARBIDE' ? ' · 초경' : ' · HSS') + '</small></span>' +
-        (dup ? '<span class="tmark dupno" title="같은 T 번호를 쓰는 공구가 또 있습니다. 하나를 다른 번호로 바꿔 주세요.">번호 중복</span>' : same.length ? '<span class="tmark same" title="종류·지름이 같은 공구가 다른 번호에도 있습니다">T' + String(same[0]).padStart(2, '0') + ' 과 같음</span>' : '') +
+        (dup ? '<span class="tmark dupno" title="같은 T 번호를 쓰는 공구가 또 있습니다. 하나를 다른 번호로 바꿔 주세요.">번호 중복</span>' : same.length ? '<span class="tmark same" title="종류·지름·날장·재질이 같은 공구가 다른 번호에도 있습니다: ' + same.map(n => 'T' + String(n).padStart(2, '0')).join(', ') + '">T' + String(same[0]).padStart(2, '0') + (same.length > 1 ? ' 등' : '') + ' 과 같음</span>' : '') +
         (used.has(t.no) ? '<span class="tmark used" title="이 프로젝트에서 쓰는 공구">사용 중</span>' : '') + (noStick && used.has(t.no) ? '<span class="tmark warn" title="쓰는 공구인데 돌출 길이가 없어 홀더 간섭 검사를 하지 않습니다 (눌러서 입력)">⚠</span>' : '') + ico('i-chev', 'car' + (open ? ' up' : '')) + '</div>';
       if (open) {
         const spec = t.type === 'reamer' ? u.fld('안내부 길이 (mm)', u.num(t.lead, dm(v => { t.lead = Math.max(0.1, Math.min(5, v)); })), '리머 앞 모따기(안내부) 길이 — 공구 끝 깊이에 더해집니다')
@@ -2118,14 +2152,14 @@
   function helpResHTML(q0) {
     const q = (q0 || '').trim(); if (!q) return '';
     const hit = GLOSS.filter(g => g[0].includes(q) || g[1].includes(q));
-    return '<div class="dsect">찾은 낱말 <small>' + hit.length + '개</small></div>' + (hit.length ? '<dl class="gloss1">' + hit.map(g => '<dt>' + esc(g[0]) + '</dt><dd>' + esc(g[1]) + '</dd>').join('') + '</dl>' : '<p class="dnote">찾는 낱말이 없습니다. 다른 말로 찾아 보세요.</p>');
+    return '<div class="dsect">찾은 낱말 <small>' + hit.length + '개</small></div>' + (hit.length ? '<dl class="gloss1">' + hit.map(g => '<dt>' + esc(g[0]) + '</dt><dd>' + nbj(g[1]) + '</dd>').join('') + '</dl>' : '<p class="dnote">찾는 낱말이 없습니다. 다른 말로 찾아 보세요.</p>');
   }
   document.addEventListener('input', e => { if (e.target && e.target.id === 'helpQ') { S.helpQ = e.target.value; const r = $('#helpRes'); if (r) r.innerHTML = helpResHTML(S.helpQ); } }); // 치는 대로 결과 (화면을 다시 그리지 않음 → 다른 버튼 누르기가 씹히지 않음)
   function helpPage(u) {
-    const dl = list => '<dl class="gloss1">' + list.map(g => '<dt>' + esc(g[0]) + '</dt><dd>' + esc(g[1]) + '</dd>').join('') + '</dl>';
+    const dl = list => '<dl class="gloss1">' + list.map(g => '<dt>' + esc(g[0]) + '</dt><dd>' + nbj(g[1]) + '</dd>').join('') + '</dl>';
     let h = '<input type="search" id="helpQ" value="' + esc(S.helpQ || '') + '" placeholder="낱말 찾기 (예: R점, 날장)" aria-label="낱말 찾기" style="width:100%"><div id="helpRes" aria-live="polite">' + helpResHTML(S.helpQ) + '</div>';
-    h += '<div class="dsect">처음 사용 순서 <small>눌러서 설명 보기</small></div><div class="howto2">' + HOWTO.map((s, i) => '<details><summary><span class="n">' + (i + 1) + '</span>' + esc(s[0]) + '</summary><p>' + esc(s[1]) + '</p></details>').join('') + '</div>';
-    h += '<div class="dsect">안전 수칙</div><ul class="safety"><li>자동 검증·3D 시뮬레이션은 <b class="em-err">실제 가공 안전을 보장하지 않습니다.</b></li><li>장비에 넣기 전 <b>H(공구 길이)·G54 값</b>, <b>클램프 위치</b>, <b>하부 여유</b>를 확인하세요.</li><li><b class="em-warn">TEST 표시 NC</b> 는 실장비 승인 전 파일입니다. 관리자가 가공 종류별로 승인해야 TEST 가 사라집니다.</li><li>가공 기록에 결과(정상·불량·충돌)를 남기면 같은 사고를 막을 수 있습니다.</li></ul>';
+    h += '<div class="dsect">처음 사용 순서 <small>눌러서 설명 보기</small></div><div class="howto2">' + HOWTO.map((s, i) => '<details><summary><span class="n">' + (i + 1) + '</span>' + esc(s[0]) + '</summary><p>' + nbj(s[1]) + '</p></details>').join('') + '</div>';
+    h += '<div class="dsect">안전 수칙</div><ul class="safety"><li>자동 검증·3D 시뮬레이션은 <b class="em-err">실제 가공 안전을 보장하지 않습니다.</b></li><li>장비에 넣기 전 <b>H(공구 길이)·G54 값</b>, <b>클램프 위치</b>, <b>하부 여유</b>를 확인하세요.</li><li><b class="em-warn">TEST 표시 NC</b>는 실장비 승인 전 파일입니다. 관리자가 가공 종류별로 승인해야 TEST\u00a0가 사라집니다.</li><li>가공 기록에 결과(정상·불량·충돌)를 남기면 같은 사고를 막을 수 있습니다.</li></ul>';
     h += acc('hp-gloss', '용어집', GLOSS.length + '개 낱말', dl(GLOSS), false);
     h += acc('hp-keys', '단축키', 'F1 · Ctrl+Z · Space…', '<dl class="gloss1 keys"><dt>F1</dt><dd>도움말</dd><dt>Ctrl+Z / Ctrl+Y</dt><dd>되돌리기 / 다시 하기</dd><dt>Ctrl+C / V / D</dt><dd>가공 복사 / 붙여넣기 / 복제</dd><dt>Delete</dt><dd>고른 가공·위치 삭제</dd><dt>F2</dt><dd>가공 이름 바꾸기</dd><dt>Alt+↑ / ↓</dt><dd>가공 순서 위 / 아래</dd><dt>Space</dt><dd>3D 재생·멈춤</dd><dt>Esc</dt><dd>펼친 메뉴 닫기, 선택 도구로</dd></dl>', false);
     return h;
@@ -2396,7 +2430,7 @@
     let svg = '<svg class="sh-lay" viewBox="0 0 ' + W + ' ' + H.toFixed(0) + '" width="100%" role="img" aria-label="배치도">';
     svg += '<rect x="' + X(r.x0) + '" y="' + Y(r.y1) + '" width="' + ((r.x1 - r.x0) * sc).toFixed(1) + '" height="' + ((r.y1 - r.y0) * sc).toFixed(1) + '" fill="#eef2f6" stroke="#5c6b7a" stroke-width="1.2"/>';
     P.clamps.forEach((c, i) => { svg += '<rect x="' + X(Math.min(c.x, c.x + c.w)).toFixed(1) + '" y="' + Y(Math.max(c.y, c.y + c.h)).toFixed(1) + '" width="' + (Math.abs(c.w) * sc).toFixed(1) + '" height="' + (Math.abs(c.h) * sc).toFixed(1) + '" fill="#f4d9bf" stroke="#c46a12" stroke-dasharray="4 2"/><text x="' + X(c.x).toFixed(1) + '" y="' + (Y(Math.max(c.y, c.y + c.h)) - 3).toFixed(1) + '" font-size="10" fill="#9a4d06">클램프' + (i + 1) + '</text>'; });
-    const rows = []; let n = 0;
+    const rows = [], labs = new Map(); let n = 0;
     P.groups.forEach(g => {
       const e = G.extentOf(g, tm);
       g.holes.forEach(hh => {
@@ -2405,9 +2439,11 @@
         if (e.face) return;
         if (e.pocket && e.rect) svg += '<rect x="' + (X(hh.x - e.w / 2)).toFixed(1) + '" y="' + (Y(hh.y + e.h / 2)).toFixed(1) + '" width="' + (e.w * sc).toFixed(1) + '" height="' + (e.h * sc).toFixed(1) + '" rx="' + (Math.min(e.cr || 0, e.w / 2, e.h / 2) * sc).toFixed(1) + '" fill="none" stroke="' + g.color + '" stroke-width="1.2"/>';
         else svg += '<circle cx="' + X(hh.x).toFixed(1) + '" cy="' + Y(hh.y).toFixed(1) + '" r="' + Math.max(2.5, (e.d || 3) / 2 * sc).toFixed(1) + '" fill="none" stroke="' + g.color + '" stroke-width="1.2"/>';
-        svg += '<text x="' + (X(hh.x) + 4).toFixed(1) + '" y="' + (Y(hh.y) - 4).toFixed(1) + '" font-size="10" font-weight="700" fill="#1f2937">' + n + '</text>';
+        const lk = hh.x + ',' + hh.y, lr = e.pocket && e.rect ? 0 : Math.max(2.5, (e.d || 3) / 2 * sc); // 같은 자리 번호는 "2·9" 로 묶고, 원 밖 오른쪽 위에
+        if (!labs.has(lk)) labs.set(lk, { x: X(hh.x), y: Y(hh.y), r: lr, ns: [] }); const lb = labs.get(lk); lb.ns.push(n); lb.r = Math.max(lb.r, lr);
       });
     });
+    labs.forEach(lb => { const o = lb.r ? lb.r * 0.71 + 3 : 4; svg += '<text x="' + (lb.x + o).toFixed(1) + '" y="' + (lb.y - o).toFixed(1) + '" font-size="10" font-weight="700" fill="#1f2937" paint-order="stroke" stroke="#fff" stroke-width="2.5">' + lb.ns.join('·') + '</text>'; });
     svg += '<path d="M' + X(0) + ',' + Y(0) + 'h28M' + X(0) + ',' + Y(0) + 'v-28" stroke="#d62728" stroke-width="2"/><circle cx="' + X(0) + '" cy="' + Y(0) + '" r="3.5" fill="#111"/><text x="' + (X(0) + 5) + '" y="' + (Y(0) + 13) + '" font-size="10">' + esc(P.settings.wcs) + ' 원점</text></svg>';
     let h = '<h2>배치도 · 좌표표</h2><div class="sh-lwrap">' + svg + '</div>';
     if (rows.length) h += '<table class="sh-t sh-coord"><tr><th>#</th><th>가공</th><th>X</th><th>Y</th><th>깊이</th></tr>' + rows.slice(0, 120).map(r2 => '<tr><td>' + r2[0] + '</td><td>' + esc(r2[1]) + '</td><td>' + uf(r2[2]) + '</td><td>' + uf(r2[3]) + '</td><td>' + esc(r2[4] || '') + '</td></tr>').join('') + '</table>' + (rows.length > 120 ? '<small>처음 120개만 표시</small>' : '');
@@ -2440,7 +2476,7 @@
   }
   function switchProject(id) {
     saveDB(true);
-    P = DB.projects[id]; DB.currentProjectId = id;
+    P = DB.projects[id]; DB.currentProjectId = id; S.ncSel = []; S.ncSelSig = null; S.sim.secPos = null; // 고른 공정·단면 위치는 프로젝트마다 새로
     if (!DB.machines.find(m => m.id === P.machineId)) P.machineId = DB.machines[0].id;
     regenSpecs(); // 다른 프로젝트에서 장비·공구가 바뀌었을 수 있음
     S.undo = []; S.redo = []; S.sel = { kind: 'stock', gid: null, hid: null }; S.view.fitted = false; S.pathStep = 0;
@@ -2590,7 +2626,7 @@
         '<li><b>확인</b>: 아래 [검증 결과]의 빨간 항목을 눌러 고치고, [3D 시뮬레이션]으로 처음부터 재생해 봅니다.</li>' +
         '<li><b>NC 저장</b>: 가공 전 점검을 체크하고 저장합니다. 처음 쓰는 장비·가공은 <b>첫 가공 모드</b>로 드라이런 → 싱글 블록 → 시편 순서로 확인하세요.</li></ol>' +
         '<h3>용어집</h3>' + u.text(S.helpQ, v => { S.helpQ = v; openHelp(); }, 'placeholder="찾을 낱말 (예: R점, 구배, 날장)"') +
-        '<dl class="gloss">' + GLOSS.filter(g => !S.helpQ || g[0].includes(S.helpQ) || g[1].includes(S.helpQ)).map(g => '<dt>' + esc(g[0]) + '</dt><dd>' + esc(g[1]) + '</dd>').join('') + '</dl>' +
+        '<dl class="gloss">' + GLOSS.filter(g => !S.helpQ || g[0].includes(S.helpQ) || g[1].includes(S.helpQ)).map(g => '<dt>' + esc(g[0]) + '</dt><dd>' + nbj(g[1]) + '</dd>').join('') + '</dl>' +
         '<h3>안전 수칙</h3><ul><li>자동 검증·3D 시뮬레이션은 실제 가공 안전을 보장하지 않습니다.</li><li>장비에 넣기 전 H(공구 길이)·G54 값, 클램프 위치, 하부 여유를 확인하세요.</li><li>TEST 표시 NC 는 실장비 승인 전 파일입니다. 관리자가 가공 종류별로 승인해야 TEST 가 사라집니다.</li><li>가공 기록에 결과(정상·불량·충돌)를 남기면 같은 사고를 막을 수 있습니다.</li></ul>' +
         '<h3>단축키</h3><p><small>F1 도움말 · Ctrl+Z/Y 되돌리기 · Ctrl+C/V/D 복사·붙여넣기·복제 · Delete 삭제 · F2 이름 · Alt+↑↓ 순서 · Space 3D 재생</small></p></div>';
       return h;
@@ -2838,7 +2874,7 @@
     document.querySelectorAll('#bottomTabs button[data-tab]').forEach(b => b.onclick = () => { S.bottomTab = b.dataset.tab; renderAll(); });
     document.querySelectorAll('#mnav button').forEach(b => b.onclick = () => { closeDock(); S.mpanel = b.dataset.m; renderAll(); });
     document.addEventListener('keydown', e => {
-      const tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+      const tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select' || !!(e.target.closest && e.target.closest('#ncView') && e.key !== ' '); // [V0.9 검토] G코드 보기에 포커스가 있을 때 Delete·Ctrl+D 가 가공 목록에 작용하지 않게 (Space 재생은 유지)
       // 가운데 창이 떠 있으면 편집 단축키를 막음. 오른쪽 패널 화면(장비·공구 등)이 떠 있을 때는 포커스가 왼쪽 목록·가운데 화면에 있을 때만 허용 (공구 삭제로 착각하지 않게)
       const dlg = document.querySelector('dialog[open]:not(.docked)') || (dockMode() === 'page' && !(e.target.closest && e.target.closest('#left, #view')) ? $('#dlg') : null);
       if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }

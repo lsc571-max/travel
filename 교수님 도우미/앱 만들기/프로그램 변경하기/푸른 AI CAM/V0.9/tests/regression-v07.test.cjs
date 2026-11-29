@@ -26,7 +26,7 @@ test('V0.8 은 화면 파일만 변경: 엔진 모듈 소스가 V0.7 과 동일 
   let n = 0;
   core.forEach(f => {
     const a = fs.readFileSync(path.join(OLD_DIR, f), 'utf8'), b = fs.readFileSync(path.join(NEW_DIR, f), 'utf8');
-    assert.equal(b.replace(/const VERSION = 'V[\d.]+';/, "const VERSION = 'V0.7';"), a, '엔진 파일 ' + f); n++;
+    assert.equal(b.replace(/const VERSION = 'V[\d.]+';/, "const VERSION = 'V0.7';").replace(/const BUILD_DATE = '[^']+';/, "const BUILD_DATE = '2026-11-28';"), a, '엔진 파일 ' + f); n++; // [V0.9] 빌드 날짜 줄도 제외
   });
   console.log('  엔진 모듈 ' + n + '개 동일 (VERSION 한 줄 제외)');
 });

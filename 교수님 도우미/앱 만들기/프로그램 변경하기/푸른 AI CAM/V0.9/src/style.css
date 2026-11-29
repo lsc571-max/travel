@@ -1106,3 +1106,55 @@ details.acc.haswarn[open]{box-shadow:inset 4px 0 0 var(--warn)}
 .safety li::marker{color:var(--warn)}
 h3,.dsect,details.acc>summary,.drow .tx b{letter-spacing:-.01em}
 #ncText,.ncview,code,pre,textarea{word-break:normal;overflow-wrap:normal}
+
+/* =====================================================================
+ * [V0.9 검토 반영] 독립 검증에서 나온 화면 문제
+ * ===================================================================== */
+/* 글자 단위로 꺾이면 안 되는 것 (TEST 표지·배지·표 머리·숫자) */
+.savebtn.test::after,.badge,.pill,.testtag,table th,td.num,.tmark{white-space:nowrap;overflow-wrap:normal}
+.rbtn .badge{font-style:normal;font-weight:700}
+/* 공구 바탕 7·8번째 색 + 청록 바탕 조금 연하게 */
+:root{--tn3-bg:#dcf7f6;--tn6:#e08a3c;--tn6-bg:#ffeadb;--tn6-s:#ffd9bc;--tn7:#6c79c4;--tn7-bg:#e8eaf7;--tn7-s:#d5d9f0}
+:root[data-theme="dark"]{--tn6:#e3a068;--tn6-bg:#33261a;--tn6-s:#4a3420;--tn7:#98a2e0;--tn7-bg:#22263a;--tn7-s:#2f3554}
+.tn6{--tn:var(--tn6);--tnb:var(--tn6-bg);--tns:var(--tn6-s)}.tn7{--tn:var(--tn7);--tnb:var(--tn7-bg);--tns:var(--tn7-s)}
+/* 공정 칩: 5줄까지 보이고 그 뒤는 스크롤 (고른 칩은 보이는 자리로) */
+.ncfilter{max-height:198px;scrollbar-width:thin}
+/* G코드를 가로로 밀어도 공구 바탕색이 끝까지, 줄 번호는 왼쪽에 고정 */
+.ncview{display:grid;grid-template-columns:minmax(100%,max-content);align-content:start}
+.ncl>i{position:sticky;left:0;z-index:1;background:var(--surface)}
+.ncs.head>.ncl>i,.ncs.tail>.ncl>i{background:var(--surface2)}
+.ncs[class*=" tn"]>.ncl>i{background:var(--tnb);box-shadow:inset 4px 0 0 var(--tn)}
+.ncs[class*=" tn"]>.ncl.tc>i{background:var(--tns)}
+.ncl.cur>i{background:var(--brand-soft)!important}
+.ncview .cm{font-style:normal}
+.ncl:hover .ct{background:transparent}
+/* 3D 도구 막대: 넘치지 않게 (좁으면 보기 4개를 [보기 ▾] 하나로 — app.js), 패널 접기 버튼은 줄어들지 않음 */
+.vhead #vtools{min-width:0}
+.vhead #togL,.vhead #togR{flex:none}
+/* 3D 공정 고르기: 공구 종류 색 점 (시간 줄과 같은 색 규칙) */
+.oprow{background:var(--surface2);box-shadow:none}
+.oprow .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--k);flex:none;font-style:normal}
+/* 고른 공정만 재생: 고른 구간 표시 + 한 줄 안내 */
+.simsel u{position:absolute;top:7px;height:16px;border-radius:4px;box-shadow:0 0 0 2px var(--brand);text-decoration:none;pointer-events:none}
+.simselinfo{flex:1 1 100%;font-size:.87rem;color:var(--text2);margin-top:-4px}
+.simselinfo b{color:var(--brand-strong);font-weight:700}
+.simselinfo button{min-height:26px;padding:0 8px;margin-left:8px}
+.simbar .tline{flex:1 1 180px}
+.hud3 .legend .legt{font-weight:600;font-size:.87rem;color:var(--text2);margin-right:8px}
+/* 검증 목록: 글은 본문 색, 표시와 왼쪽 막대만 색 */
+.todo li.err,.todo li.warn{color:var(--text);border-left:3px solid var(--err);border-radius:0 6px 6px 0;padding-left:8px}
+.todo li.warn{border-left-color:var(--warn)}
+.todo li .mk{font-style:normal;font-weight:700;margin-right:6px;color:var(--err)}
+.todo li.warn .mk{color:var(--warn)}
+/* 어두운 화면 경고 알림 대비 */
+.toast.warn,:root[data-theme="dark"] .toast.warn{background:var(--warn);color:var(--on)}
+/* 단축키 표지는 글자 폭만큼 */
+.gloss1.keys dt{justify-self:start}
+/* 색 구역 안의 고른 칩은 흰 바탕 (구역 바탕과 구분) */
+details.acc[class*="sec-"][open] .chip.on{background:var(--surface)}
+/* 공구 목록: 돌출 미입력 표시는 차분하게 (번호 중복 표시와 경쟁하지 않게) */
+.tmark.warn{color:var(--muted)}
+/* 인쇄: 표의 줄이 쪽 사이에서 잘리지 않게, 제목만 쪽 끝에 남지 않게 */
+@media print{.sheet table tr{break-inside:avoid}.sheet h2{break-after:avoid}.sheet .sh-lwrap{break-inside:avoid}}
+/* NC 저장 점검표: 항목을 한 줄에 하나씩 */
+dialog label.chk:has(.ncChk){display:flex;align-items:flex-start;gap:8px;margin:8px 0;line-height:1.5}

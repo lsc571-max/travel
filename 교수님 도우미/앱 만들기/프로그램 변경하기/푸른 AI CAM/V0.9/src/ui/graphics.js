@@ -53,6 +53,7 @@
   }
   const uf = v => String(C.fmt(v)).replace(/\.$/, ''); // 화면 표시용 (NC 끝 소수점 제거)
   function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  const LBL = [];
   function drawView() {
     const c = cv(); if (!c) return;
     const { w, h } = canvasSize(); if (!w || !h) return;
@@ -62,6 +63,7 @@
     const x = c.getContext('2d');
     x.setTransform(dpr, 0, 0, dpr, 0, 0);
     x.fillStyle = cssVar('--cv-bg'); x.fillRect(0, 0, w, h);
+    LBL.length = 0; // 이번에 그린 이름표 자리 (겹침 피하기)
     const sc = S.view.scale, gs = DB.settings.grid;
     // 격자
     if (gs.show) {
@@ -151,8 +153,12 @@
         // 깊이 이름표: 포켓은 각각, 구멍·탭은 그룹의 첫 위치에만 (화면 혼잡 방지, 나머지는 마우스를 올리면 표시)
         if (lbl && hh.id !== S.sel.hid && (ext.pocket ? rr > 18 : hk === 0 && rr >= 4)) {
           x.font = '600 11.5px ' + cssVar('--font'); x.textAlign = ext.pocket ? 'center' : 'start';
-          const tx = ext.pocket ? px : px + rr + 5, ty = ext.pocket ? py + 15 : py + 4, tw = x.measureText(lbl).width;
-          x.fillStyle = cssVar('--surface'); x.globalAlpha = 0.85; x.fillRect(ext.pocket ? tx - tw / 2 - 3 : tx - 3, ty - 11, tw + 6, 15); x.globalAlpha = 1;
+          const tx = ext.pocket ? px : px + rr + 5, tw = x.measureText(lbl).width; let ty = ext.pocket ? py + 15 : py + 4;
+          // [V0.9 검토] 같은 자리에 겹치는 이름표(포켓 + 그 모서리 모따기 등)는 아래로 한 줄씩 밀어 그림
+          const bx = ext.pocket ? tx - tw / 2 - 3 : tx - 3; let tries = 0;
+          while (tries++ < 5 && LBL.some(q => bx < q[0] + q[2] && bx + tw + 6 > q[0] && ty - 11 < q[1] + 15 && ty + 4 > q[1])) ty += 16;
+          LBL.push([bx, ty - 11, tw + 6]);
+          x.fillStyle = cssVar('--surface'); x.globalAlpha = 0.85; x.fillRect(bx, ty - 11, tw + 6, 15); x.globalAlpha = 1;
           x.fillStyle = cssVar('--text'); x.fillText(lbl, tx, ty); x.textAlign = 'start';
         }
         const ring = (pad) => { x.beginPath(); if (ext.rect) { const hw = ext.w / 2 * sc + pad, hh2 = ext.h / 2 * sc + pad; roundRect(x, px - hw, py - hh2, hw * 2, hh2 * 2, Math.min(ext.cr * sc + pad, hw, hh2)); } else x.arc(px, py, (ext.pocket ? rr : Math.min(rr, 60)) + pad, 0, Math.PI * 2); x.stroke(); };

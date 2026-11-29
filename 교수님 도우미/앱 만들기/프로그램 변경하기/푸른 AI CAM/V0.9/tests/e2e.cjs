@@ -689,7 +689,7 @@ function serve() {
     await p9.evaluate(() => { const U = window.__PCAM_UI__; U.mutate(() => { U.P.groups.pop(); }); }); await sleep(300); // 위치 없는 구멍 그룹 제거
     await p9.click('#tree .nextstep'); await sleep(1500);
     const s6 = await p9.evaluate(() => { const v = document.querySelector('#vtools'); return { mode: window.__PCAM_UI__.S.vmode, h: Math.round(v.getBoundingClientRect().height), n: [...v.querySelectorAll('button, details > summary')].filter(b => b.getBoundingClientRect().width > 0 && !b.closest('.popbody')).length }; });
-    ok('[V0.7] 다음 할 일 [3D로 확인하기] → 3D 화면, 도구 막대 한 줄 (보기 4 + 단면 + 공정 + ⋯)', s6.mode === '3d' && s6.h <= 46 && s6.n === 7, JSON.stringify(s6)); // [V0.9] 공정 고르기 추가
+    ok('[V0.7] 다음 할 일 [3D로 확인하기] → 3D 화면, 도구 막대 한 줄 (보기 ▾ + 단면 + 공정 + ⋯ — 가운데 화면이 800px 보다 좁으면 보기 4개를 하나로)', s6.mode === '3d' && s6.h <= 46 && (s6.n === 4 || s6.n === 7), JSON.stringify(s6)); // [V0.9] 공정 고르기 추가, 넘침 방지
     // 글씨·누르는 곳 크기
     const sz = await p9.evaluate(() => {
       let minF = 99, t = ''; const tw = document.createTreeWalker(document.querySelector('#app'), NodeFilter.SHOW_TEXT);
@@ -979,7 +979,7 @@ function serve() {
     await U(() => { const u = window.__PCAM_UI__; u.S.sel = { kind: 'group', gid: u.P.groups[1].id, hid: null }; u.S.openSec = { opt: true, gen: true, dd: true, 'pos-m': true, adv: true }; u.renderAll(); }); await pv.click('#railProps'); await sleep(300);
     const sc = await U(() => { const q = k => { const d = document.querySelector('#rightBody details.acc[data-sec="' + k + '"]'); return d ? getComputedStyle(d).backgroundColor : ''; }; const rn = document.querySelector('#rightBody .refnote'); return { bg: ['pos-m', 'opt', 'dd', 'gen', 'adv'].map(q), rn: !!rn && rn.querySelectorAll('.rn').length, lh: rn ? parseFloat(getComputedStyle(rn).lineHeight) / parseFloat(getComputedStyle(rn).fontSize) : 0, txt: rn ? rn.textContent : '' }; });
     ok('[V0.9] 펼친 줄마다 다른 구역 바탕색 (위치·옵션·깊이 단면도·자동 구성·고급 5가지)', new Set(sc.bg).size === 5 && sc.bg.every(b => b && b !== 'rgba(0, 0, 0, 0)'), JSON.stringify(sc.bg));
-    ok('[V0.9] "먼저 가공된 바닥 기준" 상자: 공정마다 이름 줄 + 값 줄, 줄 간격 1.6 이상', sc.rn === 3 && sc.lh >= 1.6 && /실제 끝 Z-6\.5/.test(sc.txt), JSON.stringify(sc));
+    ok('[V0.9] "먼저 가공된 바닥 기준" 상자: 이름 줄 + 값 줄(값이 같은 공정은 한 줄로 묶음), 줄 간격 1.6 이상', sc.rn === 1 && /포켓 황삭 · 포켓 바닥 정삭 · 포켓 측벽 정삭/.test(sc.txt) && sc.lh >= 1.6 && /실제 끝 Z-6\.5/.test(sc.txt), JSON.stringify(sc));
     await U(() => { const u = window.__PCAM_UI__; u.S.openSec = { opt: false, gen: false, dd: false, 'pos-m': false, adv: false }; u.renderAll(); }); await sleep(200);
     ok('[V0.9] 닫힌 줄은 바탕색 없음 (펼친 줄만 색)', await U(() => getComputedStyle(document.querySelector('#rightBody details.acc[data-sec="opt"]')).backgroundColor === 'rgba(0, 0, 0, 0)'));
     // G코드 색 보기
@@ -988,9 +988,9 @@ function serve() {
       return { same: txt === u.S.nc.text, secs: secs.length, steps: tools.length, bg, tools, tc: [...v.querySelectorAll('.ncl.tc .tcl')].map(e => e.textContent), cols: ['gr', 'gl', 'ga', 'gc', 'mm', 'tt', 'cm'].map(col), ta: !!document.querySelector('#ncText'), chips: document.querySelectorAll('.ncfilter .chip').length }; });
     ok('[V0.9] G코드 색 보기: 화면의 글자가 실제 NC 와 한 글자도 다르지 않음', nc.same && !nc.ta && nc.secs === nc.steps, JSON.stringify({ same: nc.same, secs: nc.secs, steps: nc.steps }));
     ok('[V0.9] G코드 낱말 색: 급속·직선·원호·사이클·M·T·주석이 서로 다른 색', new Set(nc.cols).size === 7 && nc.cols.every(Boolean), JSON.stringify(nc.cols));
-    const sameTool6 = (tools, bg) => { const order = [...new Set(tools)]; return tools.every((t, i) => tools.every((t2, j) => (order.indexOf(t) % 6 === order.indexOf(t2) % 6) === (bg[i] === bg[j]))); };
+    const sameTool6 = (tools, bg) => { const order = [...new Set(tools)]; return tools.every((t, i) => tools.every((t2, j) => (order.indexOf(t) % 8 === order.indexOf(t2) % 8) === (bg[i] === bg[j]))); };
     const adj = nc.tools.every((t, i) => !i || (t === nc.tools[i - 1]) === (nc.bg[i] === nc.bg[i - 1]));
-    ok('[V0.9] 공구별 바탕색: 같은 공구는 같은 색, 공구가 바뀌면 다른 색 (6색 반복 — 공구 7개면 7번째는 1번째 색)', sameTool6(nc.tools, nc.bg) && adj && new Set(nc.bg).size === 6 && new Set(nc.tools).size === 7, JSON.stringify([nc.tools, nc.bg]));
+    ok('[V0.9] 공구별 바탕색: 같은 공구는 같은 색, 다른 공구는 다른 색 (8색 — 예제의 공구 7개가 모두 다른 색)', sameTool6(nc.tools, nc.bg) && adj && new Set(nc.bg).size === 7 && new Set(nc.tools).size === 7, JSON.stringify([nc.tools, nc.bg]));
     ok('[V0.9] 공구 교환 줄(T.. M06)마다 "T.. 공구 교환" 표시', nc.tc.length === 7 && nc.tc.every(t => /^T\d\d 공구 교환$/.test(t)), JSON.stringify(nc.tc));
     // 골라 보기: 탭 공정만
     const tapIdx = await U(() => window.__PCAM_UI__.S.V.plan.steps.findIndex(s => s.type === 'rigid' || s.type === 'tap') + 1);
@@ -1005,7 +1005,7 @@ function serve() {
     await pv.click('#tab3d'); await sleep(2200);
     const r1 = await U(() => { const u = window.__PCAM_UI__, r = u.V3.ranges(); return { r, lbl: document.querySelector('#vtools details[data-sec="vops3"] > summary').textContent, dim: document.querySelectorAll('#simSel i').length, total: u.S.sim.total }; });
     ok('[V0.9] G코드에서 고른 공정이 3D 재생 범위에도 적용 (공정 2/9, 시간 줄에서 나머지는 흐리게)', r1.r && r1.r.length === 2 && /2\/9/.test(r1.lbl) && r1.dim >= 1, JSON.stringify(r1));
-    await U(() => { const u = window.__PCAM_UI__; u.V3.setSpeed(400); u.V3.seek(0); u.V3.play(); }); await sleep(2500);
+    await U(() => { const u = window.__PCAM_UI__; u.V3.setSpeed(400); u.V3.seek(0); u.V3.play(); }); for (let i = 0; i < 40 && await U(() => window.__PCAM_UI__.V3.isPlaying()); i++) await sleep(250); // 건너뛰는 구간 계산 시간에 따라 다름 → 멈출 때까지 기다림 (최대 10초)
     const r2 = await U(() => { const u = window.__PCAM_UI__, r = u.V3.ranges(); return { t: u.V3.time(), end: r[r.length - 1][1], playing: u.V3.isPlaying(), total: u.S.sim.total }; });
     ok('[V0.9] 재생: 고른 공정의 끝에서 멈춤 (전체 끝까지 가지 않음)', !r2.playing && Math.abs(r2.t - r2.end) < 0.5 && r2.end < r2.total - 1, JSON.stringify(r2));
     await pv.click('#vtools details[data-sec="vops3"] > summary'); await sleep(200);
@@ -1055,6 +1055,50 @@ function serve() {
     await U(() => { const u = window.__PCAM_UI__; u.DB.settings.theme = 'light'; document.documentElement.dataset.theme = 'light'; u.setDense(true); }); await sleep(300);
     if (!(await pv.locator('#ncText').count())) { await pv.click('#status button:has-text("G코드")').catch(() => { }); await sleep(300); }
     ok('[V0.9] 모두 펼쳐 보기(예전 화면): G코드는 예전처럼 글상자 그대로', await U(() => !!document.querySelector('#ncText') && !document.querySelector('#ncView')));
+    // ---- 독립 검증 지적 재현 시험 ----
+    await U(() => { const u = window.__PCAM_UI__, m = u.DB.machines.find(x => x.id === u.P.machineId); u.setDense(false); const d = m.tools.filter(t => t.no === 1); if (d.length > 1) d[1].no = 2; u.DB.settings.toolSort = 'used'; u.renderAll(); }); // 위에서 만든 번호 중복을 되돌림
+    await pv.click('#btnProjects'); await sleep(250); await pv.click('#btnSample'); await sleep(600); // 새 예제(공정 9개)로
+    await U(() => { const u = window.__PCAM_UI__; u.setDense(false); document.querySelectorAll('details.pop[open]').forEach(d => { d.open = false; }); }); await pv.click('#tab2d'); await sleep(200); if (!(await pv.locator('#ncView').count())) { await pv.click('#railCode'); await sleep(300); }
+    // (A3) 고른 공정은 공정 구성이 바뀌면 비움 — 다른 공정을 가리키지 않음
+    await pv.click('.ncfilter .chip[data-op="5"]'); await sleep(200);
+    const st1 = await U(() => window.__PCAM_UI__.S.ncSel.join());
+    await U(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups.shift(); }); }); await sleep(400);
+    const st2 = await U(() => ({ sel: window.__PCAM_UI__.S.ncSel.join(), chipsOn: document.querySelectorAll('.ncfilter .chip.on[data-op]').length, note: !!document.querySelector('.ncnote') }));
+    ok('[V0.9 검토] 가공을 지워 공정 번호의 뜻이 바뀌면 고른 공정을 비움 (전체 보기로)', st1 === '5' && st2.sel === '' && st2.chipsOn === 0 && !st2.note, JSON.stringify([st1, st2]));
+    // (A4) 2D 에서 고른 칩 → 3D 로 가면 재생 범위가 같음, [전체] 로 풀면 범위도 풀림
+    await pv.click('.ncfilter .chip[data-op="2"]'); await sleep(200); await pv.click('#tab3d'); await sleep(1800);
+    const sy1 = await U(() => { const u = window.__PCAM_UI__, r = u.V3.ranges(); return { r: r ? r.length : 0, lbl: document.querySelector('#vtools details[data-sec="vops3"] > summary').textContent, info: (document.querySelector('#simSelInfo') || {}).textContent || '', hidden: document.querySelector('#simSelInfo').hidden }; });
+    ok('[V0.9 검토] 2D 에서 고른 공정이 3D 재생 범위·버튼 글자·안내 줄에 똑같이 반영', sy1.r === 1 && /^공정: 2 /.test(sy1.lbl) && /만 재생/.test(sy1.info) && !sy1.hidden, JSON.stringify(sy1));
+    await pv.click('#tab2d'); await sleep(200); await pv.click('.ncfilter .chip:has-text("전체")'); await sleep(200); await pv.click('#tab3d'); await sleep(900);
+    ok('[V0.9 검토] 2D 에서 [전체]로 푼 뒤 3D: 재생 범위 없음 (표시와 실제가 같음)', await U(() => { const u = window.__PCAM_UI__; return u.V3.ranges() === null && /전체/.test(document.querySelector('#vtools details[data-sec="vops3"] > summary').textContent) && document.querySelector('#simSelInfo').hidden; }));
+    // (A5) 3D 도구 막대가 패널 접기 버튼을 덮지 않음 (1440·1280)
+    const ovl = async () => U(() => { const R = e => e.getBoundingClientRect(), t = document.querySelector('#vtools'), kids = [...t.querySelectorAll(':scope > *')].filter(e => R(e).width > 0), last = kids[kids.length - 1], L = document.querySelector('#togL'), right = R(last).right; return { over: Math.round(right - R(L).left), n: kids.length, vw: document.querySelector('#view').clientWidth }; });
+    const o1 = await ovl(); await pv.setViewportSize({ width: 1280, height: 720 }); await sleep(500); const o2 = await ovl(); await pv.setViewportSize({ width: 1440, height: 900 }); await sleep(400);
+    ok('[V0.9 검토] 3D 도구 막대가 패널 접기 버튼과 겹치지 않음 (1440, 1280)', o1.over <= 0 && o2.over <= 0, JSON.stringify([o1, o2]));
+    // (A1) 검증을 통과하지 못한 G코드: 화면 전체 선택(Ctrl+A) 복사도 차단
+    await pv.click('#tab2d'); await sleep(200);
+    const x0 = await U(() => { const u = window.__PCAM_UI__, x = u.P.groups[0].holes[0].x; u.mutate(() => { u.P.groups[0].holes[0].x = 9999; }); return x; }); await sleep(400);
+    const cp = await U(() => { const v = document.querySelector('#ncView'); if (!v) return { noview: true }; const r = document.createRange(); r.selectNodeContents(document.body); const s0 = getSelection(); s0.removeAllRanges(); s0.addRange(r); const ev2 = new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() }); document.querySelector('#top').dispatchEvent(ev2); s0.removeAllRanges(); return { prevented: ev2.defaultPrevented, gate: window.__PCAM_UI__.downloadState().ok, toast: [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).join('|') }; });
+    ok('[V0.9 검토] 차단된 G코드는 화면 전체 선택 복사도 막음 (선택이 G코드 보기와 겹치면)', cp.prevented === true && cp.gate === false && /복사 차단/.test(cp.toast), JSON.stringify(cp));
+    await pv.evaluate(x => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups[0].holes[0].x = x; }); }, x0); await sleep(400);
+    // (A2) 골라 보는 중 복사 = 부분 복사 경고
+    await pv.click('.ncfilter .chip[data-op="2"]'); await sleep(250);
+    const cp2 = await U(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); const v = document.querySelector('#ncView'), r = document.createRange(); r.selectNodeContents(v); const s0 = getSelection(); s0.removeAllRanges(); s0.addRange(r); const ev2 = new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() }); v.dispatchEvent(ev2); s0.removeAllRanges(); return { prevented: ev2.defaultPrevented, toast: [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).join('|'), note: document.querySelector('.ncnote').textContent }; });
+    ok('[V0.9 검토] 골라 보는 중 선택 복사: "부분입니다 — [전체 복사]나 [NC 저장]으로" 경고, 안내 문구도 [전체 복사]·NC 저장 기준', !cp2.prevented && /부분입니다/.test(cp2.toast) && /\[전체 복사\]와 NC 저장/.test(cp2.note), JSON.stringify(cp2));
+    // (A6) G코드 보기에 포커스가 있을 때 Delete·Ctrl+D 가 가공 목록에 작용하지 않음
+    const ng0 = await U(() => { const u = window.__PCAM_UI__; u.S.sel = { kind: 'group', gid: u.P.groups[0].id, hid: null }; return u.P.groups.length; });
+    await pv.click('#ncView .ncl >> nth=3'); await pv.keyboard.press('Control+d'); await pv.keyboard.press('Delete'); await sleep(250);
+    const kd = await pv.evaluate(n0 => ({ n0, n: window.__PCAM_UI__.P.groups.length, act: document.activeElement.id || document.activeElement.tagName, errs: window.__PCAM_UI__.S.V.issues.filter(i => i.level === 'error').map(i => i.msg).slice(0, 3) }), ng0);
+    ok('[V0.9 검토] G코드 보기에서 Ctrl+D·Delete 를 눌러도 가공이 복제·삭제되지 않음', kd.n === kd.n0, JSON.stringify(kd));
+    // (A8) 단면 위치는 소재 범위 안으로
+    const sp = await U(() => { const u = window.__PCAM_UI__; u.S.sim.section = 'x'; u.S.sim.secPos = { x: 9999, y: -500 }; u.renderAll(); return true; });
+    await pv.click('#tab3d'); await sleep(900);
+    const spv = await U(() => { const i = document.querySelector('#vtools details[data-sec="vsec3"] input[data-sec="x"]'); return i ? +i.value : null; });
+    ok('[V0.9 검토] 단면 위치가 소재 밖이면 소재 범위로 당김 (소재가 통째로 사라지지 않음)', sp && spv !== null && spv <= 150 && spv >= 0, String(spv));
+    await U(() => { const u = window.__PCAM_UI__; u.S.sim.section = false; u.S.sim.secPos = null; u.S.ncSel = []; u.renderAll(); }); await pv.click('#tab2d'); await sleep(200);
+    // (B) 모바일 TEST 표지 한 줄, 칩 5줄까지 보임
+    const chipVis = await U(() => { const f = document.querySelector('.ncfilter'); if (!f) return null; const fr = f.getBoundingClientRect(); return [...f.querySelectorAll('.chip')].filter(c => { const r = c.getBoundingClientRect(); return r.bottom <= fr.bottom + 1; }).length + '/' + f.querySelectorAll('.chip').length; });
+    ok('[V0.9 검토] 공정 칩 9개 + [전체]·[고른 가공]이 모두 보임 (잘려서 숨지 않음)', !!chipVis && chipVis.split('/')[0] === chipVis.split('/')[1], String(chipVis));
     ok('[V0.9] 화면 오류 없음', ev.length === 0, ev.slice(0, 5).join('|'));
     if (SHOT) { await U(() => window.__PCAM_UI__.setDense(false)); await pv.click('#railCode'); await sleep(300); await pv.screenshot({ path: path.join(SHOT, 'v09-gcode.png') }); }
     await c12.close();
