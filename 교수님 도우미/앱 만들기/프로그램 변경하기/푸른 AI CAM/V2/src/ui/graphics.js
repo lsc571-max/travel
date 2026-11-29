@@ -87,10 +87,10 @@
     // 클램프
     P.clamps.forEach((cl, i) => {
       const [p0, q0] = w2s(Math.min(cl.x, cl.x + cl.w), Math.max(cl.y, cl.y + cl.h)), [p1, q1] = w2s(Math.max(cl.x, cl.x + cl.w), Math.min(cl.y, cl.y + cl.h));
-      x.save(); x.fillStyle = 'rgba(230,120,20,.18)'; x.fillRect(p0, q0, p1 - p0, q1 - q0); x.strokeStyle = '#d9731a'; x.lineWidth = 1.5; x.setLineDash([5, 3]); x.strokeRect(p0, q0, p1 - p0, q1 - q0);
+      x.save(); x.fillStyle = 'rgba(230,120,20,.18)'; x.fillRect(p0, q0, p1 - p0, q1 - q0); x.strokeStyle = cssVar('--cv-clamp'); x.lineWidth = 1.5; x.setLineDash([5, 3]); x.strokeRect(p0, q0, p1 - p0, q1 - q0);
       x.beginPath(); x.rect(p0, q0, p1 - p0, q1 - q0); x.clip(); x.setLineDash([]); x.strokeStyle = 'rgba(217,115,26,.45)';
       for (let k = -Math.abs(q1 - q0); k < Math.abs(p1 - p0); k += 8) { x.beginPath(); x.moveTo(p0 + k, q1); x.lineTo(p0 + k + (q1 - q0), q0); x.stroke(); }
-      x.restore(); x.fillStyle = '#b85c0c'; x.fillText('클램프' + (i + 1) + ' H' + cl.height, p0 + 2, q0 - 3);
+      x.restore(); x.fillStyle = cssVar('--cv-clamp'); x.fillText('클램프' + (i + 1) + ' H' + cl.height, p0 + 2, q0 - 3);
     });
     // 원점 축
     const [ox, oy] = w2s(0, 0), al = 40;
@@ -105,13 +105,14 @@
     if (S.showPath && steps.length) {
       const show = S.pathStep ? steps.filter(s => s.idx === S.pathStep) : steps;
       show.forEach(s => {
-        x.strokeStyle = S.pathStep ? '#7b3fd0' : 'rgba(123,63,208,.35)'; x.lineWidth = S.pathStep ? 1.6 : 1; x.setLineDash([4, 3]);
-        x.beginPath(); s.holes.forEach((hh, k) => { const [px, py] = w2s(hh.x, hh.y); if (k) x.lineTo(px, py); else x.moveTo(px, py); }); x.stroke(); x.setLineDash([]);
+        const pc = cssVar('--text2'); x.strokeStyle = pc; x.globalAlpha = S.pathStep ? 1 : 0.45; // [V2] 테마를 따르는 색 (어두운 화면 대비 2.2 → 8)
+         x.lineWidth = S.pathStep ? 1.6 : 1; x.setLineDash([4, 3]);
+        x.beginPath(); s.holes.forEach((hh, k) => { const [px, py] = w2s(hh.x, hh.y); if (k) x.lineTo(px, py); else x.moveTo(px, py); }); x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
         if (S.pathStep) {
           s.holes.forEach((hh, k) => {
             const [px, py] = w2s(hh.x, hh.y);
-            if (k) { const [qx, qy] = w2s(s.holes[k - 1].x, s.holes[k - 1].y); const mx = (px + qx) / 2, my = (py + qy) / 2, an = Math.atan2(py - qy, px - qx); x.fillStyle = '#7b3fd0'; x.beginPath(); x.moveTo(mx + 6 * Math.cos(an), my + 6 * Math.sin(an)); x.lineTo(mx + 6 * Math.cos(an + 2.5), my + 6 * Math.sin(an + 2.5)); x.lineTo(mx + 6 * Math.cos(an - 2.5), my + 6 * Math.sin(an - 2.5)); x.fill(); }
-            x.fillStyle = '#7b3fd0'; x.font = 'bold 11px ' + cssVar('--font'); x.fillText(String(k + 1), px + 7, py - 7);
+            if (k) { const [qx, qy] = w2s(s.holes[k - 1].x, s.holes[k - 1].y); const mx = (px + qx) / 2, my = (py + qy) / 2, an = Math.atan2(py - qy, px - qx); x.fillStyle = pc; x.beginPath(); x.moveTo(mx + 6 * Math.cos(an), my + 6 * Math.sin(an)); x.lineTo(mx + 6 * Math.cos(an + 2.5), my + 6 * Math.sin(an + 2.5)); x.lineTo(mx + 6 * Math.cos(an - 2.5), my + 6 * Math.sin(an - 2.5)); x.fill(); }
+            x.fillStyle = pc; x.font = 'bold 12px ' + cssVar('--font'); x.fillText(String(k + 1), px + 7, py - 7);
           });
         }
       });
@@ -127,7 +128,7 @@
         const sr = C.stockRect(P.stock), [f0, g0] = w2s(sr.x0, sr.y1), [f1, g1] = w2s(sr.x1, sr.y0);
         x.save(); x.beginPath(); x.rect(f0, g0, f1 - f0, g1 - g0); x.clip(); x.strokeStyle = g.color + '55'; x.lineWidth = 1;
         for (let k = -(g1 - g0); k < f1 - f0; k += 10) { x.beginPath(); x.moveTo(f0 + k, g1); x.lineTo(f0 + k + (g1 - g0), g0); x.stroke(); }
-        x.restore(); x.fillStyle = g.color; x.font = '600 11.5px ' + cssVar('--font'); x.fillText('평면 ' + (lbl || ''), f0 + 6, g1 - 8);
+        x.restore(); x.font = '600 12px ' + cssVar('--font'); { const ft = '평면 ' + (lbl || ''), fw = x.measureText(ft).width; x.fillStyle = cssVar('--surface'); x.globalAlpha = 0.85; x.fillRect(f0 + 3, g1 - 21, fw + 6, 16); x.globalAlpha = 1; x.fillStyle = cssVar('--text'); x.fillText(ft, f0 + 6, g1 - 8); } // [V2] 그룹색 글자(대비 3.1) → 받침 + 본문색
         return;
       }
       g.holes.forEach((hh, hk) => {
@@ -165,7 +166,12 @@
           x.fillStyle = cssVar('--text'); x.fillText(lbl, tx, ty); x.textAlign = 'start';
         }
         const ring = (pad) => { x.beginPath(); if (ext.rect) { const hw = ext.w / 2 * sc + pad, hh2 = ext.h / 2 * sc + pad; roundRect(x, px - hw, py - hh2, hw * 2, hh2 * 2, Math.min(ext.cr * sc + pad, hw, hh2)); } else x.arc(px, py, (ext.pocket ? rr : Math.min(rr, 60)) + pad, 0, Math.PI * 2); x.stroke(); };
-        if (errHoles.has(hh.id) || warnHoles.has(hh.id)) { x.strokeStyle = errHoles.has(hh.id) ? cssVar('--err') : cssVar('--warn'); x.lineWidth = 2.5; ring(4); }
+        if (errHoles.has(hh.id) || warnHoles.has(hh.id)) { // [V2] 색만으로 구분하지 않게: 바탕색 후광 + 점선 + 가운데 ✕(오류)·!(경고) — 적록 색약에서 주황 포켓 위 빨간 테두리가 잘 안 보이던 것
+          const er = errHoles.has(hh.id), col = er ? cssVar('--err') : cssVar('--warn');
+          x.strokeStyle = cssVar('--surface'); x.lineWidth = 5.5; ring(4);
+          x.strokeStyle = col; x.lineWidth = 2.5; x.setLineDash(er ? [4, 2] : [2, 3]); ring(4); x.setLineDash([]);
+          x.fillStyle = col; x.font = '700 13px ' + cssVar('--font'); x.textAlign = 'center'; x.fillText(er ? '✕' : '!', px, py - Math.min(rr, 30) - 10); x.textAlign = 'start';
+        }
         if (hh.id === S.sel.hid) { x.strokeStyle = cssVar('--brand'); x.lineWidth = 2; x.setLineDash([3, 2]); ring(8); x.setLineDash([]); x.fillStyle = cssVar('--text'); x.font = '12px ' + cssVar('--mono'); x.fillText('X' + uf(hh.x) + ' Y' + uf(hh.y) + (lbl ? '  ' + lbl : ''), px + Math.min(rr, 60) + 10, py + 4); }
       });
     });
@@ -181,7 +187,7 @@
       x.stroke(); x.restore();
       const t = d.dims.shape === 'rect' ? uf(d.dims.w) + ' × ' + uf(d.dims.h) : 'Ø' + uf(d.dims.dia);
       x.font = '600 13px ' + cssVar('--font'); const tw = x.measureText(t).width;
-      x.fillStyle = cssVar('--brand'); x.fillRect(px - tw / 2 - 6, py - 30, tw + 12, 20); x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText(t, px, py - 15); x.textAlign = 'start';
+      x.fillStyle = cssVar('--brand'); x.fillRect(px - tw / 2 - 6, py - 30, tw + 12, 20); x.fillStyle = cssVar('--brand-ink'); x.textAlign = 'center'; x.fillText(t, px, py - 15); x.textAlign = 'start';
     } else hs.forEach(hd => { const [qx, qy] = w2s(hd.x, hd.y); x.fillStyle = cssVar('--surface'); x.strokeStyle = cssVar('--brand'); x.lineWidth = 2; x.beginPath(); x.rect(qx - 5, qy - 5, 10, 10); x.fill(); x.stroke(); });
     // [V0.5] 단면선
     if (S.sec && S.sec.on) {
@@ -200,7 +206,7 @@
     // 드래그 중인 클램프
     if (drag && drag.kind === 'clamp' && drag.cur) {
       const [p0, q0] = w2s(drag.w0[0], drag.w0[1]), [p1, q1] = w2s(drag.cur[0], drag.cur[1]);
-      x.strokeStyle = '#d9731a'; x.setLineDash([4, 3]); x.strokeRect(Math.min(p0, p1), Math.min(q0, q1), Math.abs(p1 - p0), Math.abs(q1 - q0)); x.setLineDash([]);
+      x.strokeStyle = cssVar('--cv-clamp'); x.setLineDash([4, 3]); x.strokeRect(Math.min(p0, p1), Math.min(q0, q1), Math.abs(p1 - p0), Math.abs(q1 - q0)); x.setLineDash([]);
     }
     if (S.sec && S.sec.on) drawSection(x, w, h);
     // 축척 막대

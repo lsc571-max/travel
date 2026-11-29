@@ -12,8 +12,11 @@
   const C = window.PCAM;
   window.PCAM_UI = window.PCAM_UI || {};
 
-  const TAG_COLORS = { 0: [0.82, 0.85, 0.89], 1: [0.10, 0.66, 0.50], 2: [0.20, 0.45, 0.93], 3: [0.56, 0.36, 0.96], 4: [0.95, 0.56, 0.10], 5: [0.62, 0.72, 0.80], 6: [0.90, 0.30, 0.55] };
+  const TAG_COLORS = { 0: [0.82, 0.85, 0.89], 1: [0.10, 0.66, 0.50], 2: [0.20, 0.45, 0.93], 3: [0.753, 0.31, 0.816], 4: [0.95, 0.56, 0.10], 5: [0.62, 0.72, 0.80], 6: [0.90, 0.30, 0.55] };
   const THRU = [0.13, 0.15, 0.18];
+  // [V2] 3D 범례가 실제 면 색과 같은 값을 쓰게 (예전엔 범례는 CSS 색, 면은 이 값이라 어두운 화면에서 어긋남)
+  const rgbOf = c => 'rgb(' + c.map(v => Math.round(v * 255)).join(',') + ')';
+  window.PCAM_UI.tagRGB = k => rgbOf(k === 'thru' ? THRU : TAG_COLORS[k] || TAG_COLORS[0]);
 
   window.PCAM_UI.createView3D = function (host, hooks) {
     const THREE = window.THREE;

@@ -45,16 +45,16 @@ button:hover:not(:disabled){border-color:var(--brand);background:var(--surface2)
 button:active:not(:disabled){transform:translateY(.5px)}
 button:disabled,button[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
-button.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:650}
+button.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:700}
 button.primary:hover:not(:disabled){background:var(--brand-strong);border-color:var(--brand-strong)}
 button.danger{color:var(--err)}
 button.ghost{border-color:transparent;background:transparent}
 button.sm{padding:3px 8px;min-height:28px}
-button.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong);font-weight:650}
+button.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong);font-weight:700}
 .ibtn{width:36px;height:36px;padding:0;justify-content:center;border-color:transparent;background:transparent;color:var(--text2)}
 .ibtn:hover:not(:disabled){background:var(--surface3);border-color:var(--line)}
 .ibtn.sm{width:28px;height:28px;min-height:28px}
-.tbtn{border-color:transparent;background:transparent;color:var(--text2);font-weight:550}
+.tbtn{border-color:transparent;background:transparent;color:var(--text2);font-weight:600}
 .tbtn:hover:not(:disabled){background:var(--surface3)}
 
 /* ---------- 입력 ---------- */
@@ -154,7 +154,7 @@ body.arranging #top .hgroup{outline:1.5px dashed var(--brand);outline-offset:2px
 .prophead input[type=color]{flex:0 0 34px;width:34px;height:30px;min-height:30px;padding:2px;border-color:var(--line2)}
 .prophead input:hover,.prophead input:focus{border-color:var(--line2);background:var(--surface)}
 .seg{display:flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden;background:var(--surface2);padding:2px;gap:2px}
-.seg button{flex:1;border:0;border-radius:7px;background:transparent;min-height:32px;justify-content:center;font-weight:550;color:var(--text2);padding:4px 6px}
+.seg button{flex:1;border:0;border-radius:7px;background:transparent;min-height:32px;justify-content:center;font-weight:600;color:var(--text2);padding:4px 6px}
 .seg button svg{width:16px;height:16px}
 .seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
 .seg button.on.k-drill{color:var(--ink-drill)}.seg button.on.k-tap{color:var(--ink-tap)}.seg button.on.k-pocket{color:var(--ink-pocket)}
@@ -188,7 +188,7 @@ dialog .fld>span{white-space:normal}
 table.tbl tr.sel td{background:var(--brand-soft)}
 .tblwrap{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px}
 .subtabs{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
-.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-weight:650}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-weight:700}
 .pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.err{background:var(--err-soft);color:var(--err)}.pill.info{background:var(--info-soft);color:var(--info)}
 .sect{border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin:10px 0}
 .sect>b{display:block;margin-bottom:6px}
@@ -234,7 +234,7 @@ table.tbl tr.sel td{background:var(--brand-soft)}
 .simbar .tline{min-width:180px;position:relative;height:30px;display:flex;align-items:center}
 .simbar .bands{position:absolute;left:0;right:0;top:11px;height:8px;border-radius:4px;overflow:hidden;display:flex;background:var(--surface3)}
 .simbar .bands span{height:100%;position:relative;border-right:1px solid var(--surface)}
-.simbar .bands em{position:absolute;left:3px;top:9px;font-style:normal;font-weight:650;color:var(--text2);white-space:nowrap}
+.simbar .bands em{position:absolute;left:3px;top:9px;font-style:normal;font-weight:700;color:var(--text2);white-space:nowrap}
 .simbar .tline{margin-bottom:8px}
 .simbar input[type=range]{position:relative;width:100%;background:transparent;-webkit-appearance:none;appearance:none;height:30px;margin:0}
 .simbar input[type=range]::-webkit-slider-runnable-track{height:8px;background:transparent}
@@ -244,7 +244,7 @@ table.tbl tr.sel td{background:var(--brand-soft)}
 
 /* ---------- 서랍 (검증·G코드) ---------- */
 .tabs{display:flex;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--line);flex-shrink:0;align-items:center}
-.tabs button{border:none;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;background:transparent;padding:6px 12px;font-weight:550;color:var(--text2)}
+.tabs button{border:none;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;background:transparent;padding:6px 12px;font-weight:600;color:var(--text2)}
 .tabs button.act{border-bottom-color:var(--brand);font-weight:700;color:var(--brand)}
 .tabs .tspace{flex:1}
 .badge{display:inline-block;min-width:18px;padding:0 6px;border-radius:9px;font-weight:700;text-align:center}
@@ -281,7 +281,7 @@ table.tbl tr.sel td{background:var(--brand-soft)}
 .sb{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;background:transparent;border-radius:7px;padding:3px 9px;min-height:28px;font-size:.98em;color:var(--text2)}
 .sb:hover{background:var(--surface3)}
 .sb svg{width:15px;height:15px}
-.sb.err{color:var(--err);font-weight:650}.sb.warn{color:var(--warn);font-weight:650}.sb.ok{color:var(--ok);font-weight:650}
+.sb.err{color:var(--err);font-weight:700}.sb.warn{color:var(--warn);font-weight:700}.sb.ok{color:var(--ok);font-weight:700}
 .sbsep{width:1px;height:18px;background:var(--line);margin:0 2px}
 .sbspace{flex:1}
 
@@ -364,7 +364,7 @@ body.resizing.rows{cursor:row-resize}
 .flow li{position:relative}
 .flow li:not(:last-child)::after{content:'';position:absolute;border-top:1.5px solid var(--line2);border-right:1.5px solid var(--line2);pointer-events:none}
 .flow .fl b{font-weight:700;font-size:1em;color:inherit}
-.flow .fl small{font-weight:500;font-size:.86em;color:var(--muted)}
+.flow .fl small{font-weight:400;font-size:.86em;color:var(--muted)}
 .nextstep{display:flex;width:100%;text-align:left;line-height:1.4}
 .nextstep .n{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700}
 .nextstep b{color:var(--text);margin-right:4px}
@@ -374,7 +374,7 @@ body.resizing.rows{cursor:row-resize}
 /* [V0.5] 포켓 가공 단계 (황삭 → 중삭 → 정삭) */
 .stages{align-items:stretch;flex-wrap:wrap;margin-bottom:6px}
 .stages .stg{display:flex;flex-direction:column;gap:1px;padding:5px 9px;border-radius:8px;border:1px dashed var(--line2);color:var(--muted);font-weight:600;font-size:.9em;min-width:84px}
-.stages .stg small{font-weight:500}
+.stages .stg small{font-weight:400}
 .stages .stg.on{border-style:solid;border-color:var(--brand);background:var(--brand-soft);color:var(--text)}
 .stages .arr{align-self:center;color:var(--muted);font-style:normal}
 .row.wrap{flex-wrap:wrap;gap:6px 12px}
@@ -516,9 +516,9 @@ small{font-size:.87rem}
 .nextstep:hover:not(:disabled){background:var(--brand-strong)}
 .nextstep .n{width:28px;height:28px;font-size:.87rem;background:var(--brand-ink);color:var(--brand)}
 .nextstep .nt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;text-align:left;line-height:1.25}
-.nextstep .nt small{color:inherit;opacity:.88;font-weight:500}
+.nextstep .nt small{color:inherit;opacity:.88;font-weight:400}
 .nextstep .nt b{color:inherit;font-size:1.1rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nextstep .nt em{font-style:normal;font-size:.87rem;opacity:.92;white-space:normal;font-weight:500}
+.nextstep .nt em{font-style:normal;font-size:.87rem;opacity:.92;white-space:normal;font-weight:400}
 .nextstep .go{font-style:normal;font-size:1.6rem;line-height:1;opacity:.9}
 .nextstep.err,.nextstep.err:hover:not(:disabled){background:var(--err);color:var(--on)}.nextstep.err .n{background:var(--on);color:var(--err)}
 .nextstep.warn,.nextstep.warn:hover:not(:disabled){background:var(--warn);color:var(--on)}.nextstep.warn .n{background:var(--on);color:var(--warn)}
@@ -526,7 +526,7 @@ div.nextstep.ok{background:var(--ok-soft);color:var(--ok);box-shadow:none}div.ne
 
 /* 왼쪽: 목록 줄 */
 .tree .sect-t{font-size:.87rem;letter-spacing:0;color:var(--text2);margin:14px 2px 6px}
-.tree .sect-t small{font-weight:500}
+.tree .sect-t small{font-weight:400}
 .titem{min-height:56px;padding:8px 10px;gap:10px;border-radius:10px;margin-bottom:2px;border:0}
 .titem:hover{background:var(--surface2)}
 .titem.sel{background:var(--brand-soft);box-shadow:inset 0 0 0 2px var(--brand)}
@@ -584,15 +584,15 @@ details.acc>summary::before{content:"";flex:none;width:8px;height:8px;margin:0 6
 details.acc[open]>summary::before{transform:rotate(45deg) translate(-2px,-2px)}
 details.acc>summary:hover{background:var(--surface2)}
 details.acc>summary .t{white-space:nowrap}
-details.acc>summary .t small{font-weight:500;color:var(--muted)}
-details.acc>summary .v{flex:1;min-width:0;text-align:right;font-size:.9rem;font-weight:500;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+details.acc>summary .t small{font-weight:400;color:var(--muted)}
+details.acc>summary .v{flex:1;min-width:0;text-align:right;font-size:.9rem;font-weight:400;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 details.acc[open]>summary .v{visibility:hidden}
-details.acc .am{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:var(--on)}
+details.acc .am{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:var(--on)}
 details.acc .am.err{background:var(--err)}details.acc .am.warn{background:var(--warn)}
 details.acc .accb{padding:2px 2px 14px}
 .accb h4{margin:16px 0 8px;font-size:.95rem;color:var(--text)}
 .accb h4:first-child{margin-top:2px}
-.accb h4 small{font-weight:500}
+.accb h4 small{font-weight:400}
 .accb .depth{border:0;padding:0;margin:0}
 .accb .depth .dt span{display:none}
 .accb .gen{margin:0;border:0;padding:0}
@@ -811,7 +811,7 @@ button.wide svg{width:20px;height:20px}
 .col{display:flex;flex-direction:column;gap:8px}
 .row.nowrap{flex-wrap:nowrap}
 .dsect{display:flex;align-items:baseline;gap:8px;margin:16px 2px 6px;font-size:.92rem;font-weight:700;color:var(--text2)}
-.dsect small{margin-left:auto;font-weight:500;color:var(--muted)}
+.dsect small{margin-left:auto;font-weight:400;color:var(--muted)}
 .dnote{margin:12px 2px 0;font-size:.87rem;color:var(--text2)}
 .drow{position:relative;display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 6px 8px 10px;margin-bottom:2px;border-radius:10px;cursor:pointer}
 .drow:hover{background:var(--surface2)}
@@ -852,7 +852,7 @@ button.wide svg{width:20px;height:20px}
 
 .safety{padding-left:20px}
 .backchip{width:100%;justify-content:flex-start;gap:6px;margin:0 0 12px;min-height:40px;border-radius:10px;border-color:var(--brand);color:var(--brand-strong);background:var(--brand-soft);font-weight:700}
-.backchip small{color:inherit;font-weight:500}
+.backchip small{color:inherit;font-weight:400}
 .qrbox canvas{max-width:220px;width:100%;height:auto}
 dialog.docked .qrbox{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:10px}
 .tmark{flex:none;font-size:.87rem;font-weight:700;border-radius:8px;padding:1px 7px}
@@ -923,7 +923,7 @@ dialog.narrow{width:min(420px,92vw)}
 
 .ncfilter{display:flex;gap:6px;flex-wrap:wrap;overflow:auto;margin:0 0 8px;padding:2px}
 .ncfilter .chip{min-height:32px;padding:2px 10px;border-radius:16px;gap:6px;font-size:.9rem;background:var(--surface);border-color:var(--line2);color:var(--text2);white-space:nowrap}
-.ncfilter .chip small{color:var(--muted);font-weight:500}
+.ncfilter .chip small{color:var(--muted);font-weight:400}
 .ncfilter .chip .dot{width:10px;height:10px;border-radius:50%;flex:none;font-style:normal}
 .ncfilter .chip.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong);font-weight:700}
 .ncfilter .chip.on small{color:inherit}
@@ -1014,13 +1014,13 @@ body{word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
 .note{margin:10px 0 0;padding:10px 12px 10px 14px;border-radius:8px;background:var(--surface);color:var(--text);font-size:.9rem;line-height:1.65}
 .note.info{--nc:var(--info);color:var(--text)}.note.warn{--nc:var(--warn);color:var(--text)}.note.error{--nc:var(--err);color:var(--text)}
 .note>b:first-child{color:var(--nc);font-weight:700}
-.note b{font-weight:650;color:var(--nc)}
+.note b{font-weight:700;color:var(--nc)}
 .note ul{margin:6px 0;padding-left:1.15em}.note li+li{margin-top:8px}
 .note small{display:block;margin-top:8px;color:var(--text2);font-size:.87rem;line-height:1.6}
 .note.refnote>b:first-child{display:inline-block;font-size:.95rem;margin-bottom:2px}
 .refnote .rsub{color:var(--text2);font-size:.87rem}
 .refnote .reflist{margin:8px 0 4px;padding-left:1.1em}
-.refnote .rn{display:block;font-weight:650;color:var(--text)}
+.refnote .rn{display:block;font-weight:700;color:var(--text)}
 .refnote .rv{display:block;color:var(--text2);font-variant-numeric:tabular-nums}
 .refnote .rv>span{white-space:nowrap}
 .refnote .rv b{color:var(--nc)}
@@ -1176,7 +1176,7 @@ dialog label.chk:has(.ncChk){display:flex;align-items:flex-start;gap:8px;margin:
 svg.tprev{width:26px;height:40px}svg.tprev.big{width:132px;height:190px}
 svg.tprev{display:block;--tp-shank:#c9d1da;--tp-line:#55606c;--tp-holder:#323a45;--tp-dim:#6b7787}
 :root[data-theme="dark"] svg.tprev{--tp-shank:#8793a0;--tp-line:#0d1116;--tp-holder:#b9c3ce;--tp-dim:#96a2b0}
-svg.tprev .tpd{font:700 10.5px var(--font);fill:var(--text)}svg.tprev .tpd.sub{font-weight:500;font-size:9.5px;fill:var(--text2)}
+svg.tprev .tpd{font:700 10.5px var(--font);fill:var(--text)}svg.tprev .tpd.sub{font-weight:400;font-size:9.5px;fill:var(--text2)}
 .tthumb{flex:none;width:26px;height:40px;display:grid;place-items:center}
 @media (max-width:520px){.tdrow{flex-direction:column}.tprevbox{position:static;width:100%}}
 #right .tdetail .tform .grid2{grid-template-columns:1fr}
@@ -1259,3 +1259,109 @@ details.refnote[open]>summary .rsub{display:none}
 /* [V2] 다른 창에서 저장했을 때: 이 창은 저장하지 않음 — 화면 위에 고정 띠 */
 #staleBar{position:fixed;left:0;right:0;top:0;z-index:9999;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 16px;background:var(--err);color:#fff;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #staleBar button{background:#fff;color:var(--err);border:0;font-weight:700;min-height:36px}
+
+/* ===================== [V2] 전문가 9인 검토 반영 ===================== */
+/* 토큰: 글자 4단계 · 간격 4px 격자 · 모서리 · 선택 · 공정 단계 색(상태색·브랜드색과 떨어진 흑연·남보라·자두) */
+:root{--fs-1:13px;--fs-2:.933rem;--fs-3:1rem;--fs-4:1.2rem;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--r-sm:8px;--r-md:10px;--r-lg:14px;--r-pill:999px;
+  --shadow-brand:0 2px 8px color-mix(in srgb,var(--brand) 30%,transparent);--sel-bg:var(--brand-soft);--sel-ring:inset 0 0 0 2px var(--brand);
+  --st-rough:#3d4450;--st-rough-bg:#eceef1;--st-semi:#5a48b5;--st-semi-bg:#eeebfa;--st-fin:#a02f78;--st-fin-bg:#fbeaf4;--field:#7d8998;--cv-clamp:#a14a00}
+:root[data-theme="dark"]{--st-rough:#c5ccd6;--st-rough-bg:#232831;--st-semi:#9b7bff;--st-semi-bg:#231f3a;--st-fin:#f29bcc;--st-fin-bg:#341d2b;--cv-clamp:#f5a54a}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* NC 저장 단추: TEST 글자 12px(예전 10px) + 테두리, 보정 가공 모드는 주황 테두리 */
+.savebtn{box-shadow:var(--shadow-brand)}
+.savebtn.test::after{font-size:12px;padding:2px 6px;line-height:1.2;letter-spacing:.03em;box-shadow:0 0 0 1.5px var(--brand-ink)}
+.savebtn.fix:not(.blocked){box-shadow:0 0 0 3px var(--warn)}
+.pill.fix{background:var(--warn-soft);color:var(--warn);box-shadow:inset 0 0 0 1.5px var(--warn);font-weight:700}
+@media (max-width:900px){#app.fixmode #top{box-shadow:inset 0 -5px var(--warn)}}
+/* 보정 가공 띠: 일반 경고와 구별되게 왼쪽 빗금, 목록을 내려도 위에 붙어 있음 */
+.fixbanner{position:sticky;top:0;z-index:2;padding-left:22px;background:repeating-linear-gradient(45deg,var(--warn) 0 4px,transparent 4px 8px) left top/10px 100% no-repeat,var(--warn-soft)}
+.fixbanner button{align-self:flex-start}
+
+/* 왼쪽 목록: 정상 ✓ 는 숨김(경고·오류만 표시), ⋯ 는 마우스 화면에서 가리키거나 고른 줄만, 색 점은 고른 줄만, NC 순서 번호 */
+.titem.s-ok .st{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+@media (hover:hover) and (min-width:901px){:root:not([data-dense]) .titem:not(:hover):not(.sel):not(:focus-within) .qa{visibility:hidden}}
+.titem:not(.sel):not(:hover) .cdot{display:none}
+.titem .ord{flex:none;min-width:20px;height:20px;padding:0 5px;border-radius:var(--r-pill);background:var(--surface3,var(--surface2));color:var(--text2);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.titem .tx small.pre{color:var(--warn);white-space:normal}
+.titem.sel:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+
+/* 자동 구성된 공정: 단계 색 번호 + 글자, 끝 Z·벽 남김·바닥 남김을 열로 */
+.genrow.staged{grid-template-columns:24px minmax(0,1fr) 4.8em 4.2em 4.6em}
+.genrow.staged .gz,.genrow.staged .gw,.genrow.staged .gf{text-align:right;font-variant-numeric:tabular-nums;font-size:var(--fs-2);white-space:nowrap}
+.genrow.staged small{grid-column:2/-1}
+.genrow.gh{padding:2px 0 4px;border-bottom:1px solid var(--line2)}
+.genrow.gh span{font-size:12px;color:var(--muted);font-weight:600}
+.genrow.gh span:nth-child(n+3){text-align:right}
+.genrow.st-rough .num{background:var(--st-rough);color:var(--surface)}
+.genrow.st-semi .num{background:var(--st-semi);color:var(--surface)}
+.genrow.st-fin .num{background:var(--st-fin-bg);color:var(--st-fin);box-shadow:inset 0 0 0 2px var(--st-fin)}
+.genrow.st-corner .num{background:var(--st-semi-bg);color:var(--st-semi);box-shadow:inset 0 0 0 2px var(--st-semi)}
+.genrow .stg{font-style:normal;font-size:12px;font-weight:700;padding:0 6px;border-radius:var(--r-pill);margin-left:4px;vertical-align:1px;white-space:nowrap}
+.genrow.st-rough .stg{background:var(--st-rough-bg);color:var(--st-rough)}
+.genrow.st-semi .stg,.genrow.st-corner .stg{background:var(--st-semi-bg);color:var(--st-semi)}
+.genrow.st-fin .stg{background:var(--st-fin-bg);color:var(--st-fin)}
+@media (max-width:420px){.genrow.staged{grid-template-columns:22px minmax(0,1fr) 4.2em 3.6em 3.8em}}
+
+/* 설명(ⓘ): 이름표 밖 단추. 누르기 쉬운 크기, 터치 화면은 44px */
+.gi{min-width:24px;min-height:24px}
+.fld>span>label{display:inline;cursor:pointer}
+@media (pointer:coarse){
+  .gi,.titem .qa button,#togL,#togR,#togSwap,.ibtn.sm,#ctxmenu button,.vtabs button{min-width:44px;min-height:44px}
+  .fld input[type=checkbox],.chk input[type=checkbox]{width:22px;height:22px}
+  .chk{min-height:44px}
+}
+/* 휴대폰: 알림이 아래 단추를 가리지 않게 (알림 안 단추만 누를 수 있음) */
+@media (max-width:900px){.toast{pointer-events:none}.toast button{pointer-events:auto}}
+
+/* 칩은 모두 알약 모양, 고른 것은 같은 모양(연청록 + 안쪽 테두리) */
+button.chip{border-radius:var(--r-pill);padding:2px 12px;min-height:32px;white-space:nowrap}
+@media (max-width:900px){button.chip{min-height:40px;padding:2px 14px}}
+button.chip.on,.ncfilter .chip.on,.kindgrid button.on,.stages .stg.on,.picseg .picb.on{background:var(--sel-bg);border-color:transparent;box-shadow:var(--sel-ring);color:var(--text)}
+
+/* 글자·위계·줄바꿈 */
+.prophead input{font-size:var(--fs-4)}
+.refnote summary b,.refnote .rv b{white-space:nowrap}
+.projname{text-overflow:ellipsis}
+.fld{gap:var(--sp-1)}
+svg.pic .pt{font:600 12px var(--font)}
+
+/* 치수 보정 창: 표 숫자는 오른쪽 맞춤·위계(결과 18 > 표 15 > 설명 14), 휴대폰에서 칸이 창 밖으로 나가지 않게, 단위는 칸 옆 */
+dialog.narrow:has(.fixtbl),dialog.narrow:has(.fxgrid){width:min(560px,94vw)}
+.fixintro{font-size:var(--fs-2)}
+.fixtbl{table-layout:fixed;font-size:var(--fs-3)}
+.fixtbl tr>th:first-child{width:52px;font-size:var(--fs-2);color:var(--text2)}
+.fixtbl td.num,.fixtbl tr:first-child th:nth-child(2){width:64px;text-align:right;padding-right:12px;font-variant-numeric:tabular-nums}
+.fixtbl td:nth-child(3){width:112px}
+.fixtbl tr:first-child th{font-size:var(--fs-1)}
+.fixtbl input{min-height:38px;font-size:var(--fs-3)}
+.fixtbl td:last-child{font-size:var(--fs-2);line-height:1.45}
+@media (max-width:900px){.fixtbl input{min-height:44px}}
+.fixres b{font-size:var(--fs-4);font-variant-numeric:tabular-nums;line-height:1.35}
+.fxin{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--sp-1);align-items:center;width:104px;font-size:var(--fs-2)}
+.fxin>span{grid-column:1/-1}
+.fxin>small{font-size:var(--fs-1)}
+.fxgrid{gap:var(--sp-2)}
+@media (min-width:601px){.fxgrid .fpic svg.fixplan{width:200px;height:128px}}
+@media (max-width:480px){.fxin{width:92px}.fxgrid .fpic svg.fixplan{width:120px;height:77px}}
+.splitrow{display:grid;grid-template-columns:1fr;gap:var(--sp-1);font-size:var(--fs-2)}
+.splitrow .seg{width:100%}
+.seg.sm2 button{white-space:nowrap;min-height:36px}
+/* 코너 처리: 한 줄에 하나씩(휴대폰도 같은 모양), 그림 62×42, 설명 13px, 골라도 흔들리지 않음 */
+.picseg{grid-template-columns:1fr;gap:6px}
+.picseg .picb{grid-template-columns:62px 1fr;min-height:54px;padding:6px 10px;border:1px solid var(--line2);align-content:center;row-gap:2px}
+.picseg .picb svg.pic{width:62px;height:42px}
+.picseg .picb b{font-size:var(--fs-2)}
+.picseg .picb small{font-size:var(--fs-1);line-height:1.45}
+svg.pic .pw{color:var(--warn)}svg.pic .pt.pw{fill:var(--warn)}
+.crnote{display:block;color:var(--warn);margin-top:2px}
+.crgrid .crnote{grid-column:1/-1}
+/* 휴대폰: 알림은 머리글 바로 아래(아래쪽 [+ 가공 추가]·입력칸을 가리지 않게), 상태줄은 안전 표시만 */
+@media (max-width:900px){#toasts{bottom:auto;top:64px}#status .sbopt{display:none}}
+/* 세부 설정 요약 카드 + 자동/직접 선택 */
+.advcard{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:var(--r-md);background:var(--surface2);border:1px solid var(--line);font-size:var(--fs-2);color:var(--text2);line-height:1.5}
+.advcard b{color:var(--text);margin-right:4px}
+.advcard .row{margin-top:6px}
+.autov{display:block;color:var(--text2);margin-top:4px}
+.modenum{gap:6px;align-items:center;margin-top:6px}.modenum input{max-width:120px}
+dialog.narrow:has(#btnAdvOk){width:min(620px,94vw)}

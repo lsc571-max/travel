@@ -42,12 +42,13 @@
   const TOOL_BAND = { center: '#0f9d76', drill: '#2f6fed', tap: '#8b5cf6', endmill: '#d9730d', facemill: '#b88a00', chamfer: '#d6336c', reamer: '#5c940d', boring: '#b5431f' }; // [V0.9] 3D 공구 색과 같은 계열 (글자·띠용으로 조금 어둡게)
   const MILL_KINDS = ['pocket', 'contour', 'face', 'chamfer'];
   // [V1] 설명 그림 (시각 디자인 검토의 시안: currentColor, 강조 = .pa)
+  // [V2] 코너 처리 그림 4종을 한 규칙으로: 왼쪽 = 위에서 본 모서리 결과, 오른쪽 = 공구가 내려가는 모양 (예전엔 위에서 본 그림과 옆에서 본 그림이 섞여 있었음)
   const PIC = {
-    cornerNone: '<svg class="pic" aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 2h38v10H12v28H2z" fill="currentColor" fill-opacity=".14" stroke="none"/><path d="M40 12H21a9 9 0 0 0-9 9v19"/><path d="M12 12h9a9 9 0 0 0-9 9z" class="pa" fill="currentColor" fill-opacity=".6" stroke="none"/><path d="M12 21V12h9" stroke-width="1" stroke-dasharray="2 2" opacity=".6"/></svg>',
-    cornerDrill: '<svg class="pic" aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 2h38v10H12v28H2z" fill="currentColor" fill-opacity=".14" stroke="none"/><path d="M40 12H12v28"/><circle cx="13.5" cy="13.5" r="5" class="pa" fill="currentColor" fill-opacity=".3"/></svg>',
-    cornerPlunge: '<svg class="pic" aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12h11v24h14V12h11v26H2z" fill="currentColor" fill-opacity=".14" stroke="none"/><path d="M2 12h11v24h14V12h11" stroke-width="1.5"/><path d="M20 3v28M16.5 27.5L20 31l3.5-3.5"/></svg>',
-    cornerHelix: '<svg class="pic" aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12h11v24h14V12h11v26H2z" fill="currentColor" fill-opacity=".14" stroke="none"/><path d="M2 12h11v24h14V12h11" stroke-width="1.5"/><path d="M25 7.5C25 4 15 5.5 15 9M25 14.5C25 11 15 12.5 15 16M25 21.5C25 18 15 19.5 15 23" stroke-width="1.4" opacity=".45"/><path d="M15 2C15 5.5 25 8 25 7.5M15 9C15 12.5 25 15 25 14.5M15 16C15 19.5 25 22 25 21.5M15 23C15 26.5 20 29 23 29"/><path d="M20.5 26.3L23 29l-2.8 2.4"/></svg>',
-    wear: '<svg class="pic wide" aria-hidden="true" viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h24v18l-3 18H4z" fill="currentColor" fill-opacity=".14" stroke="none"/><path d="M4 4h24v18l-3 18h35"/><path d="M28 22v18" stroke-width="1" stroke-dasharray="2 2" opacity=".7"/><g class="pa"><path d="M28 22v18h-3z" fill="currentColor" fill-opacity=".6" stroke="none"/><path d="M38 34h-9M31.5 31.5L29 34l2.5 2.5" stroke-width="1.25"/></g><path d="M44 0h8v22l-1 13h-6l-1-13z" fill="currentColor" fill-opacity=".4"/><path d="M44 22l1 13M52 22l-1 13" stroke-width="1"/></svg>'
+    cornerNone: '<svg class="pic" aria-hidden="true" viewBox="0 0 60 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 2h38v10H12v28H2z" fill="currentColor" fill-opacity=".14" stroke="none"/><path d="M42.5 4v32" stroke-width="1" opacity=".2"/><path d="M12 12h12a12 12 0 0 0-12 12z" class="pa" fill="currentColor" fill-opacity=".7" stroke="none"/><path d="M40 12H24a12 12 0 0 0-12 12v16"/><circle cx="24" cy="24" r="12" stroke-width="1" stroke-dasharray="2 2" opacity=".5"/><path d="M47 20h8" stroke-width="1.5" opacity=".35"/></svg>',
+    cornerDrill: '<svg class="pic" aria-hidden="true" viewBox="0 0 60 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 2h38v10H12v28H2z" fill="currentColor" fill-opacity=".14" stroke="none"/><path d="M42.5 4v32" stroke-width="1" opacity=".2"/><circle cx="13.5" cy="13.5" r="5.5" class="pa" fill="currentColor" fill-opacity=".35"/><path d="M40 12H19M12 19v21"/><path d="M11.5 13.5h4M13.5 11.5v4" stroke-width="1.2" class="pa"/><path d="M48 3h6v21l-3 5-3-5z" fill="currentColor" fill-opacity=".35" stroke-width="1.5"/><path d="M51 31v6M48.5 34.5L51 37l2.5-2.5" class="pa" stroke-width="1.6"/></svg>',
+    cornerPlunge: '<svg class="pic" aria-hidden="true" viewBox="0 0 60 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 2h38v10H12v28H2z" fill="currentColor" fill-opacity=".14" stroke="none"/><path d="M42.5 4v32" stroke-width="1" opacity=".2"/><circle cx="15" cy="15" r="6" class="pa" fill="currentColor" fill-opacity=".35"/><path d="M40 12H21M12 21v19"/><circle cx="15" cy="15" r="1.2" class="pa" fill="currentColor" stroke="none"/><path d="M48 3h6v25h-6z" fill="currentColor" fill-opacity=".35" stroke-width="1.5"/><path d="M51 30.5v6.5M48.5 34.5L51 37l2.5-2.5" class="pa" stroke-width="1.6"/></svg>',
+    cornerHelix: '<svg class="pic" aria-hidden="true" viewBox="0 0 60 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 2h38v10H12v28H2z" fill="currentColor" fill-opacity=".14" stroke="none"/><path d="M42.5 4v32" stroke-width="1" opacity=".2"/><circle cx="15" cy="15" r="6" class="pa" fill="currentColor" fill-opacity=".2"/><path d="M40 12H21M12 21v19"/><path d="M15 11.5a3.5 3.5 0 1 1-3.5 3.5" class="pa" stroke-width="1.5"/><path d="M15 9.6l1.9 1.9-1.9 1.9" class="pa" stroke-width="1.3"/><path d="M49.5 3h3v8h-3z" fill="currentColor" fill-opacity=".35" stroke-width="1.3"/><path d="M47 13l8 3-8 3 8 3-8 3 8 3" class="pa" stroke-width="1.6"/><path d="M51 31v5.5M48.5 34L51 36.5l2.5-2.5" class="pa" stroke-width="1.6"/></svg>',
+    wear: '<svg class="pic wide" aria-hidden="true" viewBox="0 0 64 44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 4h22.5v9H25v9h-1.5v9H22v9H4z" fill="currentColor" fill-opacity=".14" stroke="none"/><path d="M28 4v36h-6v-9h1.5v-9H25v-9h1.5V4z" class="pa" fill="currentColor" fill-opacity=".55" stroke="none"/><path d="M28 4v36" stroke-width="1" stroke-dasharray="2 2" opacity=".7"/><path d="M26.5 4v9H25v9h-1.5v9H22v9h38"/><path d="M45 0h7v16l-1.5 19h-5L45 16z" fill="currentColor" fill-opacity=".38"/><path d="M45 16l.5 19M52 16l-1.5 19" stroke-width="1"/><path d="M38 35.5H24.5M27 33l-2.5 2.5L27 38" class="pa" stroke-width="1.4"/></svg>' // [V2] 실제 동작처럼 단마다 조금씩 더 깎는 계단 모양
   };
  const shapeTxt = sp => sp.shape === 'circle' ? '원형 Ø' + sp.dia : sp.shape === 'ngon' ? (sp.sides || 6) + '각 Ø' + sp.dia : sp.shape === 'poly' ? 'DXF 형상' + (sp.poly && sp.poly.name ? ' ' + sp.poly.name.replace(/^도면 /, '#') : '') : '사각 ' + sp.w + '×' + sp.h + (sp.crEach && Array.isArray(sp.crs) ? crTxt(sp) : sp.cr > 0 ? ' R' + sp.cr : '');
   // [V1] 모서리별 R 요약: 'R6 (1곳 R3)' — 가장 많은 값 + 다른 모서리 수
@@ -108,10 +109,10 @@
     ['원점', '프로그램 X0 Y0 의 위치 (소재 왼쪽 아래 모서리 등). Z0 은 소재 윗면입니다.'],
     ['좌표계', 'G54~G59 공작물 좌표계. 장비에 원점 값을 입력한 번호와 같아야 합니다.']
   ];
-  function glossFind(label) { const t = String(label).replace(/<[^>]*>/g, ''); return GLOSS.find(g => t.includes(g[0])) || null; }
+  function glossFind(label) { const t = String(label).replace(/<[^>]*>/g, ''); return GLOSS.filter(g => t.includes(g[0])).sort((a, b) => b[0].length - a[0].length)[0] || null; } // [V2] 가장 긴 낱말 (예: '측벽 정삭 단 깊이' 에 '측벽' 설명이 뜨던 것)
   // 지금 그리는 가공의 오류·경고를 관련 입력칸에 연결 (칸 이름의 핵심 낱말로)
-  let FLD = null;
-  const FKEYS = [['깊이', /깊이|두께/], ['가로', /가로|크기|폭|소재 범위|벗어/], ['세로', /세로|크기|폭|소재 범위|벗어/], ['지름', /지름|직경|Ø/], ['코너 R', /코너 R/], ['공구', /공구|엔드밀|드릴|리머|보링 바|탭 M/], ['측벽', /측벽 여유|측벽/], ['바닥', /바닥 여유/], ['경로 간격', /경로 간격/], ['절입', /절입/], ['관통 여유', /관통 여유|하부 여유/], ['모따기 폭', /모따기/], ['구배', /구배/], ['계단', /계단/], ['입구 R', /입구 R/], ['바닥 R', /바닥 R/], ['진입', /진입|선가공|램프|헬리컬/], ['날 빼기', /G76|Q/]];
+  let FLD = null, FID = 0;
+  const FKEYS = [['단 깊이', /단 깊이|나눠 내려/], ['깊이', /깊이|두께/], ['가로', /가로|크기|폭|소재 범위|벗어/], ['세로', /세로|크기|폭|소재 범위|벗어/], ['지름', /지름|직경|Ø/], ['코너 R', /코너 R/], ['공구', /공구|엔드밀|드릴|리머|보링 바|탭 M/], ['측벽', /측벽 여유|측벽/], ['바닥', /바닥 여유/], ['경로 간격', /경로 간격/], ['절입', /절입/], ['관통 여유', /관통 여유|하부 여유/], ['모따기 폭', /모따기/], ['구배', /구배/], ['계단', /계단/], ['입구 R', /입구 R/], ['바닥 R', /바닥 R/], ['진입', /진입|선가공|램프|헬리컬/], ['날 빼기', /G76|Q/]];
   const FSPEC = ['경로 간격', '절입', '관통 여유', '측벽', '바닥', '구배', '계단', '입구 R', '바닥 R', '코너 R', '모따기 폭', '날 빼기', '진입'];
   const bestKey = msg => { if (/클램프/.test(msg)) return null; const ks = FKEYS.filter(x => x[1].test(msg)); return ((ks.find(x => FSPEC.includes(x[0])) || ks[0]) || [null])[0]; }; // 클램프 충돌은 어느 칸의 문제가 아니므로 칸에 붙이지 않고 기본 치수 아래에 표시
   function fieldIssue(label) {
@@ -122,7 +123,7 @@
     const cands = FLD.list.filter(x => !FLD.used.has(x) && bestKey(x.msg) === k[0]); // [V0.7] 오류는 가장 구체적인 칸 하나에만 (예: '경로 간격' 오류가 '공구' 칸에 붙지 않게)
     if (!cands.length) return null;
     const i = cands.find(x => quickFix(x)) || cands.find(x => x.level === 'error') || cands[0]; // 바로 고칠 수 있는 것·오류 먼저
-    FLD.used.add(i);
+    FLD.used.add(i); cands.forEach(x => { if (x.msg === i.msg) FLD.used.add(x); }); // [V2] 같은 문장(다른 공정에서 같은 오류)은 다른 칸에 또 붙이지 않음
     return { level: i.level === 'error' ? 'err' : 'warn', msg: i.msg, fix: quickFix(i) };
   }
   // 바로 고치기 버튼 (흔한 오류)
@@ -210,10 +211,14 @@
       act(fn) { const k = key(); acts.set(k, fn); return k; },
       // [V0.6] 이름 옆 ⓘ (눌러서 설명·용어 풀이), 이 칸과 관련된 오류·경고는 칸 아래에 바로 표시
       fld(label, inner, hint) {
-        const term = glossFind(label), tip = [hint, term ? term[0] + ': ' + term[1] : ''].filter(Boolean).join('\n\n');
-        const fi = fieldIssue(label);
-        return '<label class="fld' + (fi ? ' f' + fi.level : '') + '"><span>' + label + (tip ? ' <button type="button" class="gi" data-tip="' + esc(tip) + '" aria-label="설명">ⓘ</button>' : '') + '</span>' + inner +
-          (fi ? '<em class="fmsg">' + (fi.level === 'err' ? '✖ ' : '⚠ ') + esc(fi.msg.replace(/^\[[^\]]*\]\s*(공정 \d+ \([^)]*\)|[^:]{0,40}):\s*/, '')) + '</em>' + (fi.fix || '') : '') + '</label>';
+        // [V2] 설명: 칸 안내(hint)가 용어집과 같은 말이면 한 번만. ⓘ 는 이름표(label) 밖에 둬서 이름 글자를 누르면 칸으로 가고, 화면낭독기가 칸 이름을 읽음
+        const term = glossFind(label), tt = term ? term[0] + ': ' + term[1] : '';
+        const tip = hint ? (tt && !hint.includes(term[1].slice(0, 12)) ? hint + '\n\n' + tt : hint) : tt;
+        const fi = fieldIssue(label), plain = String(label).replace(/<[^>]*>/g, '').trim();
+        const m = /<(input|select|textarea)\b([^>]*)>/.exec(inner); let id = null;
+        if (m) { const im = /\sid="([^"]+)"/.exec(m[2]); id = im ? im[1] : 'fl' + (++FID); if (!im) inner = inner.replace(m[0], '<' + m[1] + ' id="' + id + '"' + m[2] + '>'); }
+        return '<div class="fld' + (fi ? ' f' + fi.level : '') + '"><span>' + (id ? '<label for="' + id + '">' + label + '</label>' : label) + (tip ? ' <button type="button" class="gi" data-tip="' + esc(tip) + '" aria-label="' + esc(plain) + ' 설명">ⓘ</button>' : '') + '</span>' + inner +
+          (fi ? '<em class="fmsg">' + (fi.level === 'err' ? '✖ ' : '⚠ ') + esc(fi.msg.replace(/^\[[^\]]*\]\s*(공정 \d+ \([^)]*\)|[^:]{0,40}):\s*/, '')) + '</em>' + (fi.fix || '') : '') + '</div>';
       }
     };
   }
@@ -269,6 +274,13 @@
   function verifyCtx(m, extra) { return Object.assign({ stock: P.stock, machine: m, clamps: P.clamps, settings: P.settings, pockets: C.pocketRegions(P, m, !fixMode() && S.V && S.V.planOf === P ? S.V.plan : null) }, P.settings.airFeed && !fixMode() && S.V && S.V.plan ? { cutFeed: C.cutFeedOf(S.V.plan) } : {}, fixMode() && S.fixBase ? { carryIn: S.fixBase.carry } : {}, extra); } // [V0.10] 빠른 이송 독립 확인 기준 · [V1] 보정 가공 모드는 원래 치수 NC 가 깎은 상태를 이어받아 검사
   // [V1] 보정 가공 모드: 설정이 켜져 있고 보정값이 있는 포켓이 하나라도 있을 때
   const fixMode = () => !!(P && P.settings.fixRun && C.projectHasFix(P));
+  // [V2] 화면에 보이는 공구 끝 Z = 실제 NC 의 Z (깊이 기준 '자동'이면 먼저 깎은 바닥만큼 더 내려감). 예전엔 이름표·단면도는 입력 깊이 그대로(Z-6), G코드는 Z-6.5 로 서로 달랐음
+  function planZ(gid, op, d) {
+    let z = null;
+    if (S.V && S.V.plan) S.V.plan.steps.forEach(st => { if (st.refs.some(rf => rf.gid === gid && rf.opId === op.id) && C.isNum(st.z) && (z === null || st.z < z)) z = st.z; });
+    return z !== null ? z : d ? d.z : null;
+  }
+  const withPlanZ = (gid, op, d) => { const z = d ? planZ(gid, op, d) : null; return d && z !== d.z ? Object.assign({}, d, { z }) : d; };
   function recompute() {
     const m = machine();
     // [V0.6 검토] 날짜 줄은 마지막 수정 시각 → 같은 내용이면 NC 해시가 분마다 바뀌지 않음
@@ -300,7 +312,7 @@
     const tm = C.toolMap(m); S.gz = new Map(); S.gzLabel = new Map();
     P.groups.forEach(gr => {
       let z = null, tapZ = null;
-      gr.ops.forEach(op => { const t = tm.get(op.toolNo); if (!t || !C.OP_TYPES[op.type] || !C.OP_TYPES[op.type].tools.includes(t.type)) return; const d = C.opDepth(op, t, P.stock); if (!d || !C.isNum(d.z)) return; if (z === null || d.z < z) z = d.z; if (t.type === 'tap') tapZ = d.z; });
+      gr.ops.forEach(op => { const t = tm.get(op.toolNo); if (!t || !C.OP_TYPES[op.type] || !C.OP_TYPES[op.type].tools.includes(t.type)) return; const d = withPlanZ(gr.id, op, C.opDepth(op, t, P.stock)); if (!d || !C.isNum(d.z)) return; if (z === null || d.z < z) z = d.z; if (t.type === 'tap') tapZ = d.z; });
       S.gz.set(gr.id, z);
       S.gzLabel.set(gr.id, z === null ? '' : tapZ !== null ? '탭 Z' + uf(tapZ) + ' / 드릴 Z' + uf(z) : (kindOf(gr) === 'pocket' ? '바닥 Z' : 'Z') + uf(z));
     });
@@ -330,7 +342,8 @@
   function groupMsgs(list) { const m = new Map(); list.forEach(x => { const g = m.get(x.msg); if (g) g.lines.push(x.line); else m.set(x.msg, { msg: x.msg, lines: [x.line] }); }); return [...m.values()]; }
   function counts() {
     const iss = S.V ? S.V.issues : [];
-    const e = iss.filter(i => i.level === 'error').length, w = iss.filter(i => i.level === 'warn' && !isUnverified(i)).length;
+    // [V2] 개수는 목록과 같은 기준(같은 내용은 하나로 묶은 뒤) — 상태줄·배지·빨간 띠·목록이 서로 다른 숫자를 보이던 것
+    const e = groupIss(iss.filter(i => i.level === 'error')).length, w = groupIss(iss.filter(i => i.level === 'warn' && !isUnverified(i))).length;
     const vr = S.nc.edited ? S.nc.editVerify : S.nc.verify;
     const uniq = a => new Set(a.map(x => x.msg)).size;
     return { e, w, ne: vr ? uniq(vr.errors) : 0, nw: vr ? uniq(vr.warnings) : 0, vr };
@@ -352,12 +365,22 @@
   }
 
   /* ---------------- 전체 렌더 ---------------- */
+  // [V2] 다시 그린 뒤 단추 포커스도 되살림 (키보드 사용자가 칩·그림 단추를 누를 때마다 처음부터 Tab 하던 것). 위치 번호(data-a)는 구조가 바뀌면 엉뚱한 곳이라 쓰지 않음
+  const FOCUS_ATTRS = ['data-stg', 'data-forder', 'data-corner', 'data-wear', 'data-crk', 'data-meas', 'data-fix', 'data-split', 'data-fixmode', 'data-gid', 'data-node', 'data-tab', 'data-m'];
+  function focusSel(el) {
+    if (!el || el === document.body || !el.getAttribute) return null;
+    if (el.id && !/^fl\d+$/.test(el.id)) return '#' + CSS.escape(el.id);
+    for (const a of FOCUS_ATTRS) { const v = el.getAttribute(a); if (v !== null) return '[' + a + '="' + CSS.escape(v) + '"]'; }
+    return null;
+  }
+  function restoreFocus(sel) { if (!sel || (document.activeElement && document.activeElement !== document.body)) return; const el = document.querySelector(sel); if (el && el.offsetParent !== null) el.focus({ preventScroll: true }); }
   function renderAll() {
-    const ae = document.activeElement, ak = ae && ae.dataset ? ae.dataset.k : null;
+    const ae = document.activeElement, ak = ae && ae.dataset ? ae.dataset.k : null, fsel = ak ? null : focusSel(ae);
     recompute();
     renderTop(); renderTree(); renderProps(); renderVTools(); renderStatus(); renderBottom();
     if (S.vmode === '2d') drawView(); else update3D();
     if (S.dlgRefresh && $('#dlg').open) S.dlgRefresh();
+    restoreFocus(fsel);
     if (ak) { const el = document.querySelector('[data-k="' + ak + '"]'); if (el) { el.focus(); if (el.tagName === 'INPUT' && /^(number|text)$/.test(el.type) && el.select) el.select(); } } // 다시 그린 뒤 포커스 복원 + 값 전체 선택 (바로 치면 바꿔 쓰기)
   }
   function renderTop() {
@@ -366,10 +389,12 @@
     $('#btnUndo').disabled = !S.undo.length; $('#btnRedo').disabled = !S.redo.length;
     const ds = downloadState(), b = $('#btnDownload');
     b.classList.toggle('blocked', !ds.ok); b.classList.toggle('test', ds.ok && !!ds.test);
+    // [V2] 보정 가공 모드는 저장 단추·상태줄·(휴대폰) 머리글 띠에도 표시 — 예전엔 왼쪽 목록 띠에만 있어 휴대폰 속성 화면에서는 안 보였음
+    const fm = fixMode(); b.classList.toggle('fix', fm); b.querySelector('span').textContent = fm ? '보정 NC 저장' : 'NC 저장'; $('#app').classList.toggle('fixmode', fm);
     b.title = ds.ok ? (ds.test ? 'NC 저장 — 장비 실가공 검증 전이므로 "검증용(TEST)" 파일로 저장됩니다' : 'NC 파일 저장') : 'NC 생성 차단: ' + ds.why;
     b.setAttribute('aria-disabled', ds.ok ? 'false' : 'true');
     document.querySelectorAll('#bottomTabs button[data-tab]').forEach(x => x.classList.toggle('act', x.dataset.tab === S.bottomTab));
-    document.querySelectorAll('#mnav button').forEach(x => x.classList.toggle('act', x.dataset.m === S.mpanel));
+    document.querySelectorAll('#mnav button').forEach(x => { x.classList.toggle('act', x.dataset.m === S.mpanel); if (x.dataset.m === S.mpanel) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     document.querySelectorAll('.mpanel').forEach(x => x.classList.toggle('mact', x.id === S.mpanel || (x.id === 'right' && S.mpanel === 'bottom' && !DENSE())));
     $('#app').classList.toggle('drawer-open', S.drawer && DENSE());
     syncDock();
@@ -413,7 +438,8 @@
   function select(kind, gid) { const changed = S.sel.kind !== kind || S.sel.gid !== (gid || null); S.sel = { kind, gid: gid || null, hid: null }; S.kindOpen = false; S.addOpen = false; S.keepOpen = {}; S.fromCheck = false; if (!DENSE()) { closeDock(); S.drawer = false; } if (mobile()) S.mpanel = 'right'; renderAll(); if (changed) $('#rightBody').scrollTop = 0; }
   function renderTree() {
     const u = U('tr'), m = machine(), st = P.stock, set = P.settings, dense = DENSE();
-    const item = (sel, icon, cls, title, sub, status, fn, extra, color, gid) => '<div class="titem' + (sel ? ' sel' : '') + (gid ? '' : ' mini') + ' s-' + status + '" role="button" tabindex="0" aria-pressed="' + sel + '" data-a="' + u.act(fn) + '"' + (gid ? ' data-gid="' + esc(gid) + '" draggable="true" aria-label="' + esc(title) + ' (오른쪽 버튼: 메뉴, Delete: 삭제, Ctrl+C/V: 복사·붙여넣기)"' : ' data-node="' + (icon === 'i-nc' ? 'nc' : 'stock') + '"') + '>' + tile(icon, cls, null, gid ? '' : 'sm', color) + '<span class="tx"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span>' + (extra || '') + stIcon(status) + '</div>';
+    // [V2] ord = NC 순서 번호(목록 순서 방식일 때), note = 자동 정리로 앞당긴 곳 안내. 화면낭독기는 이름·요약·상태를 읽고, 단축키는 treeHint 로
+    const item = (sel, icon, cls, title, sub, status, fn, extra, color, gid, ord, note) => '<div class="titem' + (sel ? ' sel' : '') + (gid ? '' : ' mini') + ' s-' + status + '" role="button" tabindex="0" aria-pressed="' + sel + '" data-a="' + u.act(fn) + '"' + (gid ? ' data-gid="' + esc(gid) + '" draggable="true" aria-describedby="treeHint"' : ' data-node="' + (icon === 'i-nc' ? 'nc' : 'stock') + '"') + '>' + (ord ? '<span class="ord" title="NC 에서 ' + ord + '번째로 깎음">' + ord + '</span>' : '') + tile(icon, cls, null, gid ? '' : 'sm', color) + '<span class="tx"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small>' + (note ? '<small class="pre">' + esc(note) + '</small>' : '') + '</span>' + (extra || '') + stIcon(status) + '</div>';
     const okStock = st.sx > 0 && st.sy > 0 && st.sz > 0;
     // 작업 흐름 (① 소재 → ② 원점·NC → ③ 가공 → ④ 확인 → ⑤ NC 저장) — 단계별 상태 표시
     const ds = downloadState(), c = counts();
@@ -439,12 +465,18 @@
     h += item(S.sel.kind === 'stock', 'i-stock', 'k-stock', '소재·고정', (C.MATERIALS[st.material] ? C.MATERIALS[st.material].label.split(' ')[0] : st.material) + ' ' + st.sx + '×' + st.sy + '×' + st.sz + (P.clamps.length ? ' · 클램프 ' + P.clamps.length : ''), okStock ? 'ok' : 'err', () => select('stock'));
     h += item(S.sel.kind === 'nc', 'i-nc', 'k-nc', '원점·NC 출력', set.wcs + ' · O' + String(P.programNo).padStart(4, '0') + ' · 초기점 Z' + set.initialZ, zSt, () => select('nc'));
     const byList = set.toolOrder === 'group'; // [V1] 머리글 문구 = 실제 NC 순서 방식 (예전: 공구 모아 깎는데도 '위에서부터'라고 적혀 있었음)
-    h += '<div class="sect-t" title="' + (byList ? '위에서부터 이 순서로 NC 가 나갑니다. 끌어서 순서 바꾸기' : '같은 공구를 쓰는 공정끼리 모아 깎습니다 (목록 순서와 다를 수 있음). [원점·NC 출력] → [순서·깊이 기준]에서 바꿀 수 있습니다') + ' · 오른쪽 버튼 메뉴 · Ctrl+C/V/D · Delete · F2 이름">가공' + (P.groups.length ? ' <small>' + P.groups.length + '개 · ' + (byList ? '위에서부터 이 순서로' : '공구별로 모아서') + '</small>' : '') + '</div>' + (dense && P.groups.length ? '<div class="treehint">끌어서 순서 · 오른쪽 버튼 메뉴 · Ctrl+C/V/D · Delete · F2 이름</div>' : '');
+    // [V2] NC 순서 번호 + 자동 정리 예외 (목록 머리글은 '위에서부터'인데 벽에 걸친 구멍은 먼저 뚫는 것이 목록에 안 보이던 문제)
+    const ordOf = new Map(), pre = new Map();
+    if (byList && S.V && S.V.plan) {
+      S.V.plan.steps.forEach(st => st.refs.forEach(rf => { if (!ordOf.has(rf.gid)) ordOf.set(rf.gid, ordOf.size + 1); }));
+      (S.V.plan.order || []).filter(c => c.done).forEach(c => pre.set(c.gh.id, (pre.has(c.gh.id) ? pre.get(c.gh.id) + ' · ' : '') + '↑ ' + c.n + '곳은 [' + c.gm.name + '] 보다 먼저 뚫음 (벽 걸침)'));
+    }
+    h += '<div class="sect-t" title="' + (byList ? '위에서부터 이 순서로 NC 가 나갑니다. 끌어서 순서 바꾸기' : '같은 공구를 쓰는 공정끼리 모아 깎습니다 (목록 순서와 다를 수 있음). [원점·NC 출력] → [순서·깊이 기준]에서 바꿀 수 있습니다') + ' · 오른쪽 버튼 메뉴 · Ctrl+C/V/D · Delete · F2 이름">가공' + (P.groups.length ? ' <small>' + P.groups.length + '개 · ' + (byList ? '번호 순서로 NC' + (pre.size ? ' · 자동 예외 ' + pre.size + '곳' : '') : '공구별로 모아서') + '</small>' : '') + '</div>' + (dense && P.groups.length ? '<div class="treehint">끌어서 순서 · 오른쪽 버튼 메뉴 · Ctrl+C/V/D · Delete · F2 이름</div>' : '');
     if (dense && !P.groups.length) h += '<div class="note info">아래에서 가공을 추가하거나 도면(DXF)을 불러오세요. 공구와 조건은 자동으로 정해집니다.</div>';
     P.groups.forEach(g => {
       const k = KIND[kindOf(g)];
       const qa = '<span class="qa">' + (dense ? u.btn(ico('i-copy'), () => dupGroup(g), '', 'title="복제 (Ctrl+D)" aria-label="복제"') + u.btn(ico('i-trash'), () => delGroup(g), '', 'title="삭제 (Delete)" aria-label="삭제"') : '') + u.btn(ico('i-more'), (e, b) => { const r = b.getBoundingClientRect(); groupMenu(g, r.left, r.bottom + 4); }, 'more', 'title="메뉴: 복사·복제·이름·순서·삭제 (오른쪽 버튼·Shift+F10)" aria-label="메뉴" aria-haspopup="menu"') + '</span>';
-      h += item(S.sel.kind === 'group' && S.sel.gid === g.id, k.ico, k.cls, g.name, groupSummary(g), groupStatus(g), () => select('group', g.id), qa, g.color, g.id);
+      h += item(S.sel.kind === 'group' && S.sel.gid === g.id, k.ico, k.cls, g.name, groupSummary(g), groupStatus(g), () => select('group', g.id), qa, g.color, g.id, ordOf.get(g.id), pre.get(g.id));
     });
     // [V0.7] 추가 버튼 하나 → 누르면 큰 아이콘 선택판 (가공이 하나도 없을 때는 처음부터 펼침)
     const palOpen = dense || S.addOpen || !P.groups.length;
@@ -464,6 +496,7 @@
       (S.est ? '<br>예상 가공 시간 <b>약 ' + fmtSec(S.est.total) + '</b> <small>(추정)</small>' : '') +
       '<br><small>장비: ' + esc(m.name) + (appr ? ' · 이 프로젝트 가공 모두 실가공 승인' : ' · 실가공 검증 전' + (m.approvals.length ? ' (일부 승인)' : '')) + '</small></div>';
     else if (P.groups.length) h += '<div class="tfoot" title="위치 ' + holes + '개 · 공정 ' + S.V.plan.steps.length + '단계 · 공구 ' + tools.size + '개 · 장비: ' + esc(m.name) + (appr ? ' (실가공 승인)' : ' (실가공 검증 전 — NC 는 검증용 TEST)') + '">공구 <b>' + tools.size + '</b>개' + (S.est ? ' · 약 <b>' + fmtSec(S.est.total) + '</b>' : '') + ' · ' + (appr ? '실가공 승인' : '<span class="testtag">TEST</span>') + '</div>';
+    h += '<span id="treeHint" class="sr-only">오른쪽 버튼 또는 메뉴 단추: 메뉴, Delete: 삭제, Ctrl+C/V: 복사·붙여넣기, Alt+위·아래: 순서 바꾸기</span>';
     $('#tree').innerHTML = h;
   }
   /* ---------- [V0.5] 작업 목록 편집: 복사·붙여넣기·복제·삭제·순서 ---------- */
@@ -827,7 +860,7 @@
       (set.airFeed ? '<div class="grid2" style="margin-top:6px">' + u.fld('빠른 구간 이송 (원래 이송의 %)', u.int(set.airPct, v => mutate(() => { set.airPct = Math.max(150, Math.min(500, v)); }), 'min="150" max="500" step="50"'), '150~500%. 장비 최대 절삭 이송을 넘지 않습니다') + '<span></span></div>' : '') +
       '<small>앞 공정이 이미 깎아 낸 곳(허공)을 지나는 직선 이동만 이송을 올립니다. 급속(G00)으로 바꾸지 않고, 소재가 남았을 수 있는 곳은 원래 이송 그대로입니다.' +
       (set.airFeed && air ? ' <b>' + (air.why ? esc(air.why) : air.len > 0 ? '지금 프로그램: 빠른 구간 ' + uf(Math.round(air.len)) + 'mm · 약 ' + fmtSec(air.saved) + ' 단축' : '지금 프로그램에는 빠르게 지나갈 구간이 없습니다') + '</b>' : '') + '</small>';
-    h += acc('nc-order', '순서·깊이 기준', (set.toolOrder === 'tool' ? '교환 최소' : '목록 순서') + ' · ' + (set.depthRef === 'auto' ? '바닥 자동' : 'Z0 기준') + (set.autoOrder ? ' · 순서 자동' : '') + (set.airFeed ? ' · 빠른 이송' : ''), ord2, false);
+    h += acc('nc-order', '순서·깊이 기준', (set.toolOrder === 'tool' ? '교환 최소' : '목록 순서') + ' · ' + (set.depthRef === 'auto' ? '바닥 자동' : 'Z0 기준') + (set.autoOrder ? ' · 벽 구멍 먼저' : '') + (set.airFeed ? ' · 빠른 이송' : ''), ord2, false);
     const out = u.check(set.coolant, v => mutate(() => { set.coolant = v; }), '절삭유 M08/M09') + u.check(set.m01, v => mutate(() => { set.m01 = v; }), '공구 교환 전 선택 정지 M01') +
       u.check(set.seqNo, v => mutate(() => { set.seqNo = v; }), '시퀀스 번호(N) 출력' + (set.restart ? ' (재시작 블록을 쓰면 꺼짐)' : '')) +
       u.check(set.restart, v => mutate(() => { set.restart = v; }), '공구별 재시작 블록 (N100·N200… — 공구가 부러지면 그 공구부터 다시)');
@@ -904,7 +937,9 @@
     const colorFld = dense ? '' : '<div class="grid2">' + u.fld('표시 색 (화면·목록)', u.color(g.color, v => mutate(() => { g.color = v; }))) + '<span></span></div>';
     if (F) {
       h += acc('gen', '자동 구성된 공정', esc(gp.sum), gp.rows, false);
-      h += acc('adv', '고급 설정', esc(F.advSum), F.adv + gp.edit + colorFld, false);
+      // [V2] 포켓 고급 설정 = 작은 창(세부 설정) + [확인] (현장 피드백 3). 모두 펼쳐 보기에서는 예전처럼 펼친 칸
+      const advBody = mode === 'pocket' && !dense ? advCard(u, g, F.advSum) : F.adv;
+      h += acc('adv', mode === 'pocket' && !dense ? '세부 설정 <small>(깎는 양 · 모서리)</small>' : '고급 설정', esc(F.advSum), advBody + gp.edit + colorFld, false);
     } else if (colorFld) h += acc('adv', '고급 설정', '', colorFld, false);
     // [V0.7] 접힌 줄 때문에 오류가 가려지지 않도록: 입력칸에 붙지 않은 이 가공의 오류·경고를 기본 치수 바로 아래에 모음
     const seen = new Set(), left = [];
@@ -934,12 +969,26 @@
     });
   }
   // 자동 구성 결과를 나눠서 돌려줌: rows(공정 목록 + 참고 안내) / alerts(오류·경고·없는 공구 — 항상 보임) / sum(요약) / edit(공정 상세 편집)
+  // [V2] 공정 단계 (현장 피드백 4: 황삭·중삭·정삭을 색으로 구분, 깊이·벽·바닥 값을 열로 맞춤). 색만으로 구분하지 않게 단계 글자를 함께 씀
+  const STAGE_OF = { pocketRough: 'rough', contourRough: 'rough', faceMill: 'rough', pocketSemi: 'semi', pocketFloor: 'fin', pocketWall: 'fin', pocketFinish: 'fin', pocketProfile: 'fin', contourFinish: 'fin', chamferMill: 'fin', pocketCorner: 'corner' };
+  const STAGE_TXT = { rough: '황삭', semi: '중삭', fin: '정삭', corner: '코너' };
+  function leaveOf(op) { // 이 공정이 끝난 뒤 남는 벽·바닥 두께 (표시용)
+    const t = op.type, n = v => uf(C.toNum(v, 0));
+    if (t === 'pocketRough' || t === 'contourRough') return [n(op.allowWall), t === 'contourRough' ? '' : n(op.allowFloor)];
+    if (t === 'pocketSemi') return [n(op.leaveWall), n(op.leaveFloor)];
+    if (t === 'pocketFloor') return [n(op.allowWall), '0'];
+    if (t === 'pocketWall') return ['0', n(op.allowFloor)];
+    if (t === 'pocketFinish' || t === 'pocketProfile' || t === 'contourFinish') return ['0', t === 'contourFinish' ? '' : '0'];
+    return ['', ''];
+  }
   function genParts(u, g, res) {
     const m = machine(), tm = C.toolMap(m);
     let rows = DENSE() ? '<b>자동 구성된 공정</b>' : '', alerts = '', info = '';
     if (!g.ops.length) rows += '<div class="opinfo">공정이 없습니다.</div>';
+    const staged = g.ops.some(op => STAGE_OF[op.type]);
+    if (staged) rows += '<div class="genrow staged gh" aria-hidden="true"><span></span><span>공정</span><span>끝 Z</span><span>벽 남김</span><span>바닥 남김</span></div>';
     g.ops.forEach((op, i) => {
-      const t = tm.get(op.toolNo), d = t ? C.opDepth(op, t, P.stock) : null, c = C.opConditions(op, t, P.stock.material, m);
+      const t = tm.get(op.toolNo), d = t ? withPlanZ(g.id, op, C.opDepth(op, t, P.stock)) : null, c = C.opConditions(op, t, P.stock.material, m);
       const col = t ? (TOOL_BAND[t.type] || '#64748b') : '#64748b';
       const extra = op.type === 'pocketRough' ? ' · 절입 ' + op.stepdown + ' · 간격 ' + op.stepover + '% · 벽 ' + op.allowWall + ' · 바닥 ' + op.allowFloor
         : op.type === 'contourRough' ? ' · 절입 ' + op.stepdown + ' · 벽 ' + op.allowWall + (op.sideWidth > 0 ? ' · 측면 ' + op.sideWidth : '')
@@ -949,7 +998,11 @@
           : op.type === 'pocketProfile' ? ' · 구배 ' + op.draft + '° · 입구 R' + op.topR + ' · 바닥 R' + op.floorR + ' · 계단 ' + op.profStep
           : op.type === 'pocketFinish' || op.type === 'contourFinish' ? ' · 여유 0' : op.type === 'faceMill' ? ' · 절입 ' + op.stepdown + ' · 간격 ' + op.stepover + '%'
             : op.type === 'chamferMill' ? ' · C' + op.cw : (op.q && C.OPS.get(op.type).ui.q ? ' · Q' + op.q : '');
-      rows += '<div class="genrow"><span class="num" style="background:' + col + ';color:' + onColor(col) + '">' + (i + 1) + '</span><span class="nm">' + esc(C.opLabel(op, m)) + '</span><small>' + (d ? '끝 Z' + uf(d.z) + ' · ' : '') + 'S' + c.rpm + ' F' + c.feed + extra + '</small></div>';
+      const stg = STAGE_OF[op.type];
+      if (staged) { // 단계 색 번호 + [공정 | 끝 Z | 벽 남김 | 바닥 남김] 열, 아래 줄에 조건
+        const lv = leaveOf(op), more = extra.replace(/ · (벽|바닥) [\d.]+(→[\d.]+)?( \(벽 [\d.]+ 유지\))?/g, '').replace(/^ · /, '');
+        rows += '<div class="genrow staged' + (stg ? ' st-' + stg : '') + '"><span class="num"' + (stg ? '' : ' style="background:' + col + ';color:' + onColor(col) + '"') + '>' + (i + 1) + '</span><span class="nm" title="' + esc(C.opLabel(op, m)) + '">' + esc(C.OP_TYPES[op.type] ? C.OP_TYPES[op.type].label : C.opLabel(op, m)) + (stg && !(C.OP_TYPES[op.type] && C.OP_TYPES[op.type].label.includes(STAGE_TXT[stg])) ? ' <em class="stg">' + STAGE_TXT[stg] + '</em>' : '') + '</span><span class="gz">' + (d ? 'Z' + uf(d.z) : '') + '</span><span class="gw">' + lv[0] + '</span><span class="gf">' + lv[1] + '</span><small>' + (t ? 'T' + t.no + ' Ø' + uf(t.dia) + ' · ' : '') + 'S' + c.rpm + ' F' + c.feed + (more ? ' · ' + more : '') + '</small></div>';
+      } else rows += '<div class="genrow"><span class="num" style="background:' + col + ';color:' + onColor(col) + '">' + (i + 1) + '</span><span class="nm">' + esc(C.opLabel(op, m)) + '</span><small>' + (d ? '끝 Z' + uf(d.z) + ' · ' : '') + 'S' + c.rpm + ' F' + c.feed + extra + '</small></div>';
     });
     const noteList = []; // 오류·경고 안내 (입력칸 아래에 이미 같은 말이 붙었으면 groupBody0 에서 뺌)
     res.notes.forEach(n => { const s = '<div class="note ' + n.level + '">' + (n.level === 'error' ? '✖ ' : n.level === 'warn' ? '⚠ ' : 'ℹ ') + nbj(n.msg) + '</div>'; if (n.level === 'info') info += s; else noteList.push({ msg: n.msg, html: s }); });
@@ -964,7 +1017,7 @@
     const tools = [...new Set(g.ops.map(o => o.toolNo))];
     const eopen = !!S.openSec['adv-' + g.id];
     if (FLD && !eopen) FLD.off = true;
-    let cards; try { cards = opCards(u, g.ops, fn => { mutate(() => { fn(); g.spec = null; }); toast('직접 구성으로 전환했습니다.', 'warn'); }); } finally { if (FLD) FLD.off = false; }
+    let cards; try { cards = opCards(u, g.ops, fn => { mutate(() => { fn(); g.spec = null; }); toast('직접 구성으로 전환했습니다.', 'warn'); }, { gid: g.id }); } finally { if (FLD) FLD.off = false; }
     const edit = '<details class="adv" data-sec="adv-' + g.id + '"' + (eopen ? ' open' : '') + '><summary>공정 상세 편집</summary><small>여기서 바꾸면 이 가공은 "직접 구성"으로 전환됩니다.</small>' + cards + '</details>';
     return { rows: '<div class="gen">' + rows + info + '</div>', noteList, alerts, sum: g.ops.length ? g.ops.length + '단계 · ' + tools.map(t => 'T' + t).join(' ') : '공정 없음', edit };
   }
@@ -1010,6 +1063,74 @@
     return { basic, opt, optSum, adv: '', advSum: '', res: C.planHoleSpec(sp, m, P.stock) };
   }
   // 포켓
+  // [V2] 세부 설정 요약 카드 (속성 패널): 지금 값 몇 줄 + [세부 설정 바꾸기…]
+  function advCard(u, g, sum) {
+    const sp = g.spec, lines = [];
+    lines.push('<b>① 황삭</b> 경로 간격 ' + sp.stepover + '% · ' + (sp.stepdown > 0 ? uf(sp.stepdown) + 'mm씩' : '절입 자동') + ' · 벽 ' + sp.allowWall + ' · 바닥 ' + sp.allowFloor + ' 남김');
+    if (sp.semi) lines.push('<b>② 중삭</b> ' + (sp.semiStep > 0 ? uf(sp.semiStep) + 'mm씩' : '한 번에'));
+    if (sp.finish) lines.push('<b>③ 정삭</b> ' + (sp.finishMode === 'split' ? (sp.finishOrder === 'wall' && !(sp.wear > 0) ? '벽 먼저 → 바닥' : '바닥 먼저 → 벽') + ' · 벽 ' + (sp.wallStep > 0 ? uf(sp.wallStep) + 'mm씩' : '한 번에') : '바닥+벽 한 번에'));
+    const corner = sp.corner === 'drill' ? '드릴로 모서리 구멍' : sp.corner === 'mill' ? (sp.cornerHow === 'helix' ? '엔드밀로 돌며 파기' : '엔드밀로 찍어 파기') : '둥글게 둠';
+    lines.push('<b>모서리</b> ' + corner + (sp.wear > 0 ? ' · 벽 아래 +' + sp.wear : '') + (sp.draft > 0 || sp.topR > 0 || sp.floorR > 0 ? ' · 구배 ' + sp.draft + '° R' + sp.topR + '/' + sp.floorR : ''));
+    return '<div class="advcard">' + lines.map(l => '<div>' + l + '</div>').join('') + '<div class="row">' + u.btn(ico('i-r-props') + '세부 설정 바꾸기…', () => openAdvDlg(g), 'primary sm', 'id="btnAdvOpen"') + '</div></div>';
+  }
+  // [V2] 세부 설정 창: 복사본을 고치고 [확인 — 적용] 때 한 번에 (되돌리기 한 번에 취소). 적용 전에 결과(공정 수·예상 오류)를 미리 보여 줌
+  const ADV_KEYS = ['stepover', 'stepdown', 'allowWall', 'allowFloor', 'semiStep', 'semiWall', 'semiFloor', 'wallStep', 'corner', 'cornerHow', 'cornerExtra', 'relief', 'wear', 'draft', 'topR', 'floorR', 'profStep'];
+  function openAdvDlg(g, again) {
+    if (!g || !g.spec) return;
+    if (!S.advD || S.advD.gid !== g.id) S.advD = { gid: g.id, sp: C.clone(g.spec) };
+    const D = S.advD, m = machine(), re = () => { const f = focusSel(document.activeElement); openAdvDlg(g, true); restoreFocus(f); };
+    const set = fn => v => { fn(v); re(); }, mut = fn => { fn(); re(); };
+    let res = null, errs = [];
+    const build = u => {
+      const keep = FLD; FLD = null; // 창 안 칸에는 패널의 오류를 붙이지 않음 (적용하면 아래에 따로 보여 줌)
+      try {
+        res = C.planPocketSpec(D.sp, m, P.stock);
+        const A = pocketAdv(u, D.sp, set, mut, res);
+        errs = (res.notes || []).filter(n => n.level === 'error').map(n => n.msg);
+        const changed = ADV_KEYS.filter(k => JSON.stringify(D.sp[k]) !== JSON.stringify(g.spec[k]));
+        let body = '<p class="fixintro">값을 바꾼 뒤 <b>[확인 — 적용]</b>을 누르면 한 번에 적용됩니다. 처음엔 그대로 두어도 됩니다.</p>' + A.adv;
+        body += '<div class="fixres"><small>적용하면</small><b>' + (changed.length ? '바뀐 값 ' + changed.length + '개 · 공정 ' + res.ops.length + '단계' : '바뀐 값 없음') + '</b></div>';
+        if (errs.length) body += '<div class="note error">' + errs.map(e => '✖ ' + esc(e)).join('<br>') + '</div>';
+        return body;
+      } finally { FLD = keep; }
+    };
+    openDlg('세부 설정 · ' + g.name, build, u2 => u2.btn('기본값으로', () => { const d0 = C.newPocketSpec(); ADV_KEYS.forEach(k => { D.sp[k] = d0[k]; }); re(); }, 'sm', 'id="btnAdvReset"') + '<span style="flex:1"></span>' +
+      u2.btn('취소', () => { S.advD = null; closeDlg($('#dlg2')); }, '') +
+      u2.btn('확인 — 적용', () => {
+        if (errs.length) { beep(); toast('빨간 줄을 고쳐야 적용됩니다.', 'err'); return; }
+        const sp = g.spec; mutate(() => { ADV_KEYS.forEach(k => { sp[k] = C.clone(D.sp[k]); }); });
+        S.advD = null; closeDlg($('#dlg2')); toast('세부 설정을 적용했습니다.', 'ok');
+      }, 'primary', 'id="btnAdvOk"' + (errs.length ? ' aria-disabled="true"' : '')), { second: true, narrow: true, onClose: () => { S.advD = null; } });
+    if (!again) { const fi = document.querySelector('#dlg2 input.numin, #dlg2 button'); if (fi) fi.focus(); }
+  }
+  // [V2] 포켓 고급 설정 내용 (속성 패널의 '모두 펼쳐 보기' 와 세부 설정 창이 같이 씀). set·mut 는 값 바꾸는 방법 (패널 = 바로 적용, 창 = 복사본)
+  function pocketAdv(u, sp, set, mut, res) {
+    const prof = sp.draft > 0 || sp.topR > 0 || sp.floorR > 0, rough = res && res.ops ? res.ops.find(o => o.type === 'pocketRough') : null;
+    let adv = '<h4>절삭 설정</h4><div class="grid2">' +
+      u.fld('경로 간격 (공구 지름 %)', u.num(sp.stepover, set(v => { sp.stepover = v; }), 'min="10" max="' + C.STEPOVER_MAX + '"'), '10~' + C.STEPOVER_MAX + '%. 클수록 빠르지만 공구 부하가 큽니다 (권장 40~50%)') +
+      modeNum(u, '한 번에 내려가는 깊이 (1회 절입)', sp.stepdown, set(v => { sp.stepdown = v; }), ['자동', '직접'], '자동' + (rough ? ' — 지금 ' + uf(rough.stepdown) + 'mm씩' : ''), rough ? rough.stepdown : 1, '자동이면 재질·공구 지름으로 계산합니다', 'sd') +
+      u.fld('황삭 측벽 남김 (mm)', u.num(sp.allowWall, set(v => { sp.allowWall = v; })), '황삭 뒤 남길 벽 두께 (예 0.2)') +
+      u.fld('황삭 바닥 남김 (mm)', u.num(sp.allowFloor, set(v => { sp.allowFloor = v; })), '황삭 뒤 남길 바닥 두께 (예 0.1)') + '</div>' +
+      (sp.semi ? '<div class="grid3">' + modeNum(u, '중삭 내려가는 방법 (중삭 단 깊이)', sp.semiStep, set(v => { sp.semiStep = Math.max(0, v); }), ['한 번에', '나눠서'], '한 번에 전체 높이', 1, '나눠서면 그 깊이씩 내려가며 다듬습니다 (예 0.5·1mm)', 'ss') + u.fld('중삭 측벽 남김', u.num(sp.semiWall, set(v => { sp.semiWall = v; }))) + u.fld('중삭 바닥 남김', u.num(sp.semiFloor, set(v => { sp.semiFloor = v; }))) + '</div>' : '') +
+      (sp.finish && !prof && sp.finishMode === 'split' && sp.finishWall !== false ? '<div class="grid2">' + modeNum(u, '벽 마무리 내려가는 방법 (측벽 정삭 단 깊이)', sp.wallStep, set(v => { sp.wallStep = Math.max(0, v); }), ['한 번에', '나눠서'], '한 번에 전체 높이', 3, '깊은 포켓은 2~5mm 씩 나눠서', 'ws') + '<span></span></div>' : '') +
+      (sp.shape === 'rect' ? cornerPick(u, sp, set, mut) : '') +
+      wearPick(u, sp, prof, mut) +
+      (sp.stepover > 50 ? '<div class="note warn">⚠ 경로 간격 ' + sp.stepover + '% — 공구 부하가 커집니다. 일반적으로 40~50% 를 권장합니다.</div>' : '');
+    adv += '<h4>측벽 형상 <small>(구배 · 입구 R · 바닥 R)</small></h4><div class="grid2">' +
+      u.fld('구배 (°)', u.num(sp.draft, set(v => { sp.draft = Math.max(0, Math.min(88.9, v)); }), 'min="0" max="89" step="0.5"'), '0 = 수직 벽. 입구가 도면 치수, 아래로 갈수록 좁아짐') +
+      u.fld('계단 높이 (mm)', u.num(sp.profStep, set(v => { sp.profStep = v; }), 'step="0.05"'), '평 엔드밀로 이 높이씩 계단 근사 (작을수록 매끈, 느림)') +
+      '<div class="fld"><span>입구 R (윗 모서리)</span><div class="row">' + u.check(sp.topR > 0, set(v => { sp.topR = v ? 1 : 0; }), '사용') + (sp.topR > 0 ? u.num(sp.topR, set(v => { sp.topR = Math.max(0, v); }), 'style="width:80px"') : '') + '</div></div>' +
+      '<div class="fld"><span>바닥 R (아래 모서리)</span><div class="row">' + u.check(sp.floorR > 0, set(v => { sp.floorR = v ? 1 : 0; }), '사용') + (sp.floorR > 0 ? u.num(sp.floorR, set(v => { sp.floorR = Math.max(0, v); }), 'style="width:80px"') : '') + '</div></div></div>' +
+      (prof ? '<div class="opinfo">구배·R 은 마지막 <b>측벽 형상</b> 공정이 위에서부터 계단식으로 깎습니다 (가장 안쪽 ' + uf(C.pocketProfInset(sp, sp.thru ? P.stock.sz + sp.brk : sp.depth)) + 'mm). 2D 화면의 [단면도]로 확인하세요.</div>' : '');
+    const advSum = ['경로 간격 ' + sp.stepover + '%', sp.stepdown > 0 ? '절입 ' + sp.stepdown : '절입 자동', prof ? '구배 ' + sp.draft + '° R' + sp.topR + '/' + sp.floorR : '', sp.corner === 'drill' ? '모서리 드릴 구멍' : sp.corner === 'mill' ? (sp.cornerHow === 'helix' ? '모서리 돌며 파기' : '모서리 찍어 파기') : '', sp.wear > 0 ? '벽 아래 +' + sp.wear : ''] // [V2] '50%' 만 보이던 요약을 알아볼 수 있게, 코너 처리 이름 한 벌로.filter(Boolean).join(' · ');
+    return { adv, advSum };
+  }
+  // [V2] '0 = 자동' 대신 [자동|직접]·[한 번에|나눠서] 선택. 0 을 저장하는 것은 그대로 (NC 같음)
+  function modeNum(u, label, val, onVal, names, autoTxt, def, hint, key) {
+    const on = C.toNum(val, 0) > 0;
+    const seg = '<div class="seg sm2" role="radiogroup" aria-label="' + esc(label) + '">' + u.btn(names[0], () => { if (on) onVal(0); }, on ? '' : 'on', 'data-mode="' + key + '-a" role="radio" aria-checked="' + !on + '"') + u.btn(names[1], () => { if (!on) onVal(def > 0 ? def : 1); }, on ? 'on' : '', 'data-mode="' + key + '-d" role="radio" aria-checked="' + on + '"') + '</div>';
+    return u.fld(label, seg + (on ? '<div class="row modenum">' + u.num(val, onVal, 'aria-label="' + esc(label) + ' (mm)"') + '<small>mm</small></div>' : '<small class="autov">' + esc(autoTxt) + '</small>'), hint);
+  }
   function pocketForm(u, g) {
     const sp = g.spec, m = machine();
     const set = fn => v => mutate(() => { fn(v); });
@@ -1031,44 +1152,30 @@
         // [V1] 정삭 순서: 현장마다 바닥 먼저/측벽 먼저가 다름 → 고를 수 있게 (간편 입력 그대로, 직접 구성으로 바뀌지 않음)
         (sp.finishMode === 'split' && sp.finishFloor !== false && sp.finishWall !== false ? '<div class="seg sm2" role="radiogroup" aria-label="정삭 순서" style="margin-top:8px">' + [['floor', '바닥 먼저 → 측벽'], ['wall', '측벽 먼저 → 바닥']].map(x => u.btn(x[1], () => mutate(() => { sp.finishOrder = x[0]; }), (sp.finishOrder === x[0] || (!sp.finishOrder && x[0] === 'floor')) ? 'on' : '', 'role="radio" data-forder="' + x[0] + '" aria-checked="' + (sp.finishOrder === x[0]) + '"')).join('') + '</div>' : '') : '') + '</div>';
     const optSum = (sp.toolNo ? 'T' + sp.toolNo : '공구 자동') + ' · ' + entryTxt + ' · ' + [sp.rough ? '황삭' : '', sp.semi ? '중삭' : '', sp.finish ? '정삭' : ''].filter(Boolean).join('→');
-    let adv = '<h4>절삭 설정</h4><div class="grid2">' +
-      u.fld('경로 간격 (공구 지름 %)', u.num(sp.stepover, set(v => { sp.stepover = v; }), 'min="10" max="' + C.STEPOVER_MAX + '"'), '10~' + C.STEPOVER_MAX + '%. 클수록 빠르지만 공구 부하가 큽니다 (권장 40~50%)') +
-      u.fld('1회 절입 (mm, 0=자동)', u.num(sp.stepdown, set(v => { sp.stepdown = v; })), '0 이면 재질·공구 지름으로 자동 계산') +
-      u.fld('황삭 측벽 남김 (mm)', u.num(sp.allowWall, set(v => { sp.allowWall = v; })), '황삭 뒤 남길 벽 두께 (예 0.2)') +
-      u.fld('황삭 바닥 남김 (mm)', u.num(sp.allowFloor, set(v => { sp.allowFloor = v; })), '황삭 뒤 남길 바닥 두께 (예 0.1)') + '</div>' +
-      (sp.semi ? '<div class="grid3">' + u.fld('중삭 단 깊이 (mm)', u.num(sp.semiStep, set(v => { sp.semiStep = Math.max(0, v); })), '0 = 한 번에 (전체 높이), 0.5·1 = 그만큼씩 내려가며') + u.fld('중삭 측벽 남김', u.num(sp.semiWall, set(v => { sp.semiWall = v; }))) + u.fld('중삭 바닥 남김', u.num(sp.semiFloor, set(v => { sp.semiFloor = v; }))) + '</div>' : '') +
-      (sp.finish && !prof && sp.finishMode === 'split' && sp.finishWall !== false ? '<div class="grid2">' + u.fld('측벽 정삭 단 깊이 (mm)', u.num(sp.wallStep, set(v => { sp.wallStep = Math.max(0, v); })), '0 = 한 번에, 깊은 포켓은 2~5mm 씩') + '<span></span></div>' : '') +
-      (sp.shape === 'rect' ? cornerPick(u, sp, set) : '') +
-      wearPick(u, sp, prof) +
-      (sp.stepover > 50 ? '<div class="note warn">⚠ 경로 간격 ' + sp.stepover + '% — 공구 부하가 커집니다. 일반적으로 40~50% 를 권장합니다.</div>' : '');
-    adv += '<h4>측벽 형상 <small>(구배 · 입구 R · 바닥 R)</small></h4><div class="grid2">' +
-      u.fld('구배 (°)', u.num(sp.draft, set(v => { sp.draft = Math.max(0, Math.min(88.9, v)); }), 'min="0" max="89" step="0.5"'), '0 = 수직 벽. 입구가 도면 치수, 아래로 갈수록 좁아짐') +
-      u.fld('계단 높이 (mm)', u.num(sp.profStep, set(v => { sp.profStep = v; }), 'step="0.05"'), '평 엔드밀로 이 높이씩 계단 근사 (작을수록 매끈, 느림)') +
-      '<div class="fld"><span>입구 R (윗 모서리)</span><div class="row">' + u.check(sp.topR > 0, set(v => { sp.topR = v ? 1 : 0; }), '사용') + (sp.topR > 0 ? u.num(sp.topR, set(v => { sp.topR = Math.max(0, v); }), 'style="width:80px"') : '') + '</div></div>' +
-      '<div class="fld"><span>바닥 R (아래 모서리)</span><div class="row">' + u.check(sp.floorR > 0, set(v => { sp.floorR = v ? 1 : 0; }), '사용') + (sp.floorR > 0 ? u.num(sp.floorR, set(v => { sp.floorR = Math.max(0, v); }), 'style="width:80px"') : '') + '</div></div></div>' +
-      (prof ? '<div class="opinfo">구배·R 은 마지막 <b>측벽 형상</b> 공정이 위에서부터 계단식으로 깎습니다 (가장 안쪽 ' + uf(C.pocketProfInset(sp, sp.thru ? P.stock.sz + sp.brk : sp.depth)) + 'mm). 2D 화면의 [단면도]로 확인하세요.</div>' : '');
-    const advSum = [sp.stepover + '%', prof ? '구배 ' + sp.draft + '° R' + sp.topR + '/' + sp.floorR : '', sp.corner === 'drill' ? '코너 드릴' : sp.corner === 'mill' ? (sp.cornerHow === 'helix' ? '코너 돌며 파기' : '코너 찍기') : '', sp.wear > 0 ? '마모 +' + sp.wear : ''].filter(Boolean).join(' · ');
+    const A = pocketAdv(u, sp, set, mutate, C.planPocketSpec(sp, m, P.stock)), adv = A.adv, advSum = A.advSum;
     return { basic, opt, optSum, adv, advSum, res: C.planPocketSpec(sp, m, P.stock) };
   }
   // [V1] 직각 코너 만들기: 그림 단추 4개 (그대로 / 드릴 구멍 먼저 / 엔드밀 수직 찍기 / 엔드밀 돌면서 파기)
-  function cornerPick(u, sp, set) {
+  function cornerPick(u, sp, set, mut) { // [V2] mut = 값 바꾸기 (속성 패널은 mutate, 세부 설정 창은 복사본)
+    mut = mut || mutate;
     const cm = sp.corner === 'mill' ? (sp.cornerHow === 'helix' ? 'helix' : 'plunge') : (sp.corner === 'drill' ? 'drill' : 'none');
-    const O = [['none', '그대로', '공구 R 이 남음', PIC.cornerNone], ['drill', '드릴 구멍 먼저', '포켓 전에 모서리에 구멍', PIC.cornerDrill], ['plunge', '엔드밀 수직 찍기', '측벽 뒤 위에서 아래로', PIC.cornerPlunge], ['helix', '엔드밀 돌면서 파기', '작게 돌며 내려감 (공구 부담 적음)', PIC.cornerHelix]];
+    const O = [['none', '둥글게 둠', '공구 R 만큼 둥글게 남음', PIC.cornerNone], ['drill', '드릴로 모서리 구멍', '포켓 전에 모서리에 구멍', PIC.cornerDrill], ['plunge', '엔드밀로 찍어 파기', '측벽 뒤 위에서 아래로', PIC.cornerPlunge], ['helix', '엔드밀로 돌며 파기', '작게 돌며 내려감 · 공구 부담 적음', PIC.cornerHelix]];
     const desc = { none: '모서리는 공구 반지름만큼 둥글게 남습니다.', drill: '포켓을 깎기 전에 모서리에 드릴 구멍을 뚫어 직각 자리를 만듭니다 (구멍이 벽 밖으로 조금 나감).', plunge: '측벽을 다 깎은 뒤 엔드밀이 모서리를 위에서 아래로 찍어 내려가며 팝니다.', helix: '측벽을 다 깎은 뒤 모서리에서 작은 원을 그리며 천천히 내려가고, 바닥에서 모서리로 옆으로 들어가 마무리합니다. 찍어 내리기보다 공구 부담이 적습니다.' }[cm];
     return '<div class="fld" style="margin-top:10px"><span>직각 코너 만들기 <small>(코너 R 이 공구 반경보다 작을 때)</small></span><div class="picseg" role="radiogroup" aria-label="코너 처리">' +
-      O.map(([k, l, sub, pic]) => u.btn(pic + '<b>' + l + '</b><small>' + sub + '</small>', () => mutate(() => { if (k === 'plunge' || k === 'helix') { sp.corner = 'mill'; sp.cornerHow = k; } else { sp.corner = k; sp.cornerHow = sp.cornerHow || 'plunge'; } sp.relief = k === 'drill'; }), 'picb' + (cm === k ? ' on' : ''), 'role="radio" aria-checked="' + (cm === k) + '" data-corner="' + k + '"')).join('') + '</div><small class="fhint">' + desc + '</small>' +
+      O.map(([k, l, sub, pic]) => u.btn(pic + '<b>' + l + '</b><small>' + sub + '</small>', () => mut(() => { if (k === 'plunge' || k === 'helix') { sp.corner = 'mill'; sp.cornerHow = k; } else { sp.corner = k; sp.cornerHow = sp.cornerHow || 'plunge'; } sp.relief = k === 'drill'; }), 'picb' + (cm === k ? ' on' : ''), 'role="radio" aria-checked="' + (cm === k) + '" data-corner="' + k + '"')).join('') + '</div><small class="fhint">' + desc + '</small>' +
       (sp.corner === 'mill' ? '<div class="grid2" style="margin-top:6px">' + u.fld('코너 바닥을 더 (mm)', u.num(sp.cornerExtra, set(v => { sp.cornerExtra = Math.max(0, Math.min(C.CORNER_EXTRA_MAX, v)); })), '0~' + C.CORNER_EXTRA_MAX + 'mm. 코너 바닥을 포켓 바닥보다 조금 더 팝니다') + '<span></span></div>' : '') + '</div>';
   }
   // [V1] 공구 마모 보정: 아래쪽 더 깎기 (측벽 정삭을 따로 할 때만)
-  function wearPick(u, sp, prof) {
+  function wearPick(u, sp, prof, mut) {
+    mut = mut || mutate;
     if (!(sp.finish && !prof && sp.finishMode === 'split' && sp.finishWall !== false)) return '';
     const w = Math.max(0, +sp.wear || 0), on = w > 0;
-    const chip = (v, l) => u.btn(l, () => mutate(() => { sp.wear = v; }), 'sm chip' + (Math.abs(w - v) < 1e-9 ? ' on' : ''), 'data-wear="' + v + '"');
-    return '<div class="wearbox' + (on ? ' on' : '') + '">' + PIC.wear + '<div class="wb"><b>아래쪽 더 깎기 <small>(공구 마모 보정)</small></b>' +
+    const chip = (v, l) => u.btn(l, () => mut(() => { sp.wear = v; }), 'sm chip' + (Math.abs(w - v) < 1e-9 ? ' on' : ''), 'data-wear="' + v + '"');
+    return '<div class="wearbox' + (on ? ' on' : '') + '">' + PIC.wear + '<div class="wb"><b>벽 아래쪽 더 깎기 <small>(휨·마모 대비 — 장비의 공구 마모 보정값과 다름)</small></b>' +
       '<small>닳거나 휘는 엔드밀은 아래쪽이 덜 깎여 살이 남습니다. 측벽 정삭을 단으로 나눠 맨 아래 단을 이만큼 더 바깥으로 깎습니다 (그림은 과장). 공구 옆면이 위쪽도 지나가므로 <b>새 공구라면 벽 전체가 이만큼 커질 수 있습니다</b> — 아래에 살이 남을 때만 쓰세요. 켜면 정삭은 바닥 먼저 합니다.</small>' +
       '<div class="row wrap">' + chip(0, '끔') + chip(0.01, '0.01') + chip(0.02, '0.02 (권장)') + chip(0.03, '0.03') +
-      '<span class="wnum">' + u.num(w, v => mutate(() => { sp.wear = v; }), 'aria-label="마모 보정 (mm)" style="width:84px"') + '<small>mm</small></span></div>' +
-      (w > C.WEAR_MAX + 1e-9 ? '<div class="note error">✖ 0~' + C.WEAR_MAX + 'mm 만 넣을 수 있습니다 (보통 0.02). 0.2 를 넣으셨다면 0.02 인지 확인하세요. ' + u.btn('0.02 로 바꾸기', () => mutate(() => { sp.wear = 0.02; }), 'sm') + '</div>' : '') + '</div></div>';
+      '<span class="wnum">' + u.num(w, v => mut(() => { sp.wear = v; }), 'aria-label="마모 보정 (mm)" style="width:84px"') + '<small>mm</small></span></div>' +
+      (w > C.WEAR_MAX + 1e-9 ? '<div class="note error">✖ 0~' + C.WEAR_MAX + 'mm 만 넣을 수 있습니다 (보통 0.02). 0.2 를 넣으셨다면 0.02 인지 확인하세요. ' + u.btn('0.02 로 바꾸기', () => mut(() => { sp.wear = 0.02; }), 'sm') + '</div>' : '') + '</div></div>';
   }
   /* ---------------- [V1] 치수 보정 (재 보니 작을 때) ----------------
    * 화면 문구는 '더 깎기' 한 방향만 (+/− 부호를 쓰지 않음). 기본 입력은 '잰 값' (도면 − 잰 값 = 더 깎을 양) — 부호·자릿수 실수를 줄임
@@ -1098,7 +1205,7 @@
     let h = '';
     if (!fx.any) {
       h += '<p class="fixintro">가공한 뒤 재 보니 포켓이 <b>작게(살이 남게)</b> 나왔으면, 잰 값을 넣어 <b>그 면만 더 깎는</b> 보정 가공 NC 를 만들 수 있습니다. 원점을 옮겨 한 바퀴 더 돌릴 필요가 없습니다.</p>' +
-        '<div class="row">' + u.btn(ico('i-r-props') + '잰 값으로 보정하기…', () => openFixDlg(g), 'primary', 'id="btnFixOpen"') + '</div>';
+        '<div class="row">' + u.btn(ico('i-caliper') + '잰 값으로 보정하기…', () => openFixDlg(g), 'primary', 'id="btnFixOpen"') + '</div>';
       return h;
     }
     if (sp.fixRef && sp.fixRef !== C.pocketFixRef(g, machine(), P.stock, P)) h += '<div class="note error" data-sec="fixstale">✖ 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공 NC 는 막힙니다 — 값을 되돌리거나, 다시 깎았다면 다시 재서 보정을 다시 적용하세요.</div>';
@@ -1110,11 +1217,11 @@
   }
   // 보정 창 (작은 창 + [확인]). 창 안에서는 복사본 S.fixD 를 고치고 [확인] 때 한 번에 적용
   const FIX_KEYS = ['xp', 'xm', 'yp', 'ym', 'd', 'z'];
-  function openFixDlg(g) {
+  function openFixDlg(g, again) {
     if (!g || !g.spec) return;
     const sp = g.spec, circ = sp.shape === 'circle';
     if (!S.fixD || S.fixD.gid !== g.id) S.fixD = { gid: g.id, mode: 'meas', mx: null, my: null, md: null, mz: null, sx: 'both', sy: 'both', add: false, d: { xp: 0, xm: 0, yp: 0, ym: 0, d: 0, z: 0 } };
-    const D = S.fixD, re = () => openFixDlg(g);
+    const D = S.fixD, re = () => { const f = focusSel(document.activeElement); openFixDlg(g, true); restoreFocus(f); }; // [V2] 다시 그려도 포커스 유지
     const cur = C.pocketFix(sp), r4 = v => Math.round(v * 10000) / 10000;
     let errs = [], fin = {}, txt = ''; // 창 내용(body)을 그릴 때 계산 → [확인]이 씀
     const build = u => {
@@ -1158,7 +1265,7 @@
     if (why) {
       body += '<div class="note warn" data-sec="fixchanged">⚠ ' + why + ' 잰 제품이 <b>지금 값으로 깎은 것</b>일 때만 적용하세요. ' + u.check(D.ack, v => { D.ack = v; re(); }, '지금 값으로 깎은 제품을 쟀습니다') + '</div>';
       if (!D.ack) errs.push('지금 값으로 깎은 제품인지 확인 체크를 해야 적용됩니다.');
-    } else if (!cut && !sp.fixRef) body += '<p class="fixintro"><small>이 앱에서 전체 NC 를 저장한 기록이 없어, 지금 값으로 깎았다고 보고 기록합니다.</small></p>';
+    } else if (!cut && !sp.fixRef) body += '<p class="fixintro"><small>처음 보정입니다 — 지금 프로그램 치수로 깎은 것으로 보고 기록합니다.</small></p>';
     // [V1 재검증] 깊이 기준 '자동'에서 다른 가공(평면·바깥 포켓) 바닥 위에 놓인 포켓: 깊이는 그 바닥에서 잰 값 → 바깥 바닥 보정은 이 포켓 바닥도 같이 내림
     if (!sp.thru && P.settings.depthRef === 'auto' && S.V && S.V.plan && S.V.plan.steps.some(s => s.ref && s.refs.some(r => r.gid === g.id))) body += '<div class="note info" data-sec="fixbase">ⓘ 이 포켓의 깊이는 <b>먼저 깎은 바닥(평면·바깥 포켓)에서</b> 잰 값입니다. 깊이 잰 값도 그 바닥에서 재어 넣으세요. 바깥 포켓에 바닥 보정을 넣으면 이 포켓 바닥도 그만큼 같이 내려갑니다.</div>';
     if (cur.any) body += '<div class="note info">지금 들어 있는 보정: <b>' + esc(C.pocketFixText(cur)) + '</b> ' + u.check(D.add, v => { D.add = v; re(); }, '여기에 더하기 (보정 가공을 이미 한 번 하고 다시 쟀을 때)') + '</div>';
@@ -1177,6 +1284,7 @@
         S.fixD = null; closeDlg($('#dlg2'));
         toast(txt ? '보정을 넣었습니다: ' + txt + 'mm 더 깎기. 이미 깎은 제품을 고치려면 [보정 가공만 NC 로]를 누르세요.' : '보정을 지웠습니다.', 'ok');
       }, 'primary', 'id="btnFixOk"' + (errs.length ? ' aria-disabled="true"' : '')), { second: true, narrow: true });
+    if (!again) { const fi = document.querySelector('#dlg2 [data-meas], #dlg2 [data-fix]'); if (fi) fi.focus(); } // [V2] 처음 열면 첫 입력칸에 (예전: 닫기 ✕ 에)
   }
   // 형상 입력 (사각·원형·도면 형상) — 포켓·윤곽·모따기 공용
   function shapeFields(u, sp, what) {
@@ -1203,7 +1311,8 @@
         h += '<div class="crrow">' + u.check(each, set(v => { sp.crEach = v; if (v && !(Array.isArray(sp.crs) && sp.crs.length === 4)) sp.crs = [sp.cr, sp.cr, sp.cr, sp.cr]; }), '모서리마다 R 다르게', 'data-crEach="1"') + '</div>';
         if (each) {
           const cell = (k, name) => '<label class="crc' + (sp.crs[k] !== sp.cr ? ' diff' : '') + '"><span>' + name + '</span>' + u.num(sp.crs[k], set(v => { sp.crs = sp.crs.slice(); sp.crs[k] = Math.max(0, v); }), 'data-crk="' + k + '" aria-label="' + name + ' 코너 R"') + '</label>';
-          h += '<div class="crgrid">' + crPlan(sp) + '<div class="crcells">' + cell(1, '왼쪽 위') + cell(0, '오른쪽 위') + cell(2, '왼쪽 아래') + cell(3, '오른쪽 아래') + '</div></div>' +
+          const pg = S.sel.kind === 'group' && P.groups.find(x => x.id === S.sel.gid), pop = pg && pg.ops.find(o => /^pocket(Rough|Finish|Wall)$/.test(o.type)), ptl = pop && C.toolMap(machine()).get(pop.toolNo), tr = ptl ? ptl.dia / 2 : 0;
+          h += '<div class="crgrid">' + crPlan(sp, tr) + '<div class="crcells">' + cell(1, '왼쪽 위') + cell(0, '오른쪽 위') + cell(2, '왼쪽 아래') + cell(3, '오른쪽 아래') + '</div></div>' +
             '<div class="row">' + u.btn('네 모서리를 R' + uf(sp.cr) + ' 로 되돌리기', () => mutate(() => { sp.crEach = false; sp.crs = null; }), 'sm') + '</div>';
         }
       }
@@ -1211,14 +1320,17 @@
     return h;
   }
   // [V1] 모서리별 R 평면 그림 (실제 비율, 모서리 R 크게 강조) — 공구 반경보다 작은 R 은 점선 원(코너 처리 대상)
-  function crPlan(sp) {
+  function crPlan(sp, tr) { // [V2] tr = 공구 반경: 그보다 작은 R 모서리는 주황 점선 원(공구)과 주황 숫자 — 직각 코너 처리가 필요한 곳
     const W = 120, H = 84, w = Math.max(1, sp.w), h = Math.max(1, sp.h), k = Math.min((W - 24) / w, (H - 30) / h), x0 = (W - w * k) / 2, y0 = (H - h * k) / 2, R = sp.crs.map(v => Math.min(Math.max(0, v), w / 2, h / 2) * k);
     const x1 = x0 + w * k, y1 = y0 + h * k; // 화면 위 = +Y: [오른위 0, 왼위 1, 왼아래 2, 오른아래 3]
     const d = 'M' + (x0 + R[1]) + ' ' + y0 + 'H' + (x1 - R[0]) + (R[0] ? 'A' + R[0] + ' ' + R[0] + ' 0 0 1 ' + x1 + ' ' + (y0 + R[0]) : '') + 'V' + (y1 - R[3]) + (R[3] ? 'A' + R[3] + ' ' + R[3] + ' 0 0 1 ' + (x1 - R[3]) + ' ' + y1 : '') +
       'H' + (x0 + R[2]) + (R[2] ? 'A' + R[2] + ' ' + R[2] + ' 0 0 1 ' + x0 + ' ' + (y1 - R[2]) : '') + 'V' + (y0 + R[1]) + (R[1] ? 'A' + R[1] + ' ' + R[1] + ' 0 0 1 ' + (x0 + R[1]) + ' ' + y0 : '') + 'Z';
-    const lab = (x, y, v, anc) => '<text x="' + x + '" y="' + y + '" text-anchor="' + anc + '" class="pt' + (v !== sp.cr ? ' pa' : '') + '">R' + uf(v) + '</text>';
-    return '<svg class="pic plan" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="모서리별 코너 R 그림"><path d="' + d + '" fill="currentColor" fill-opacity=".08" stroke="currentColor" stroke-width="1.5"/>' +
-      lab(x1 - 2, y0 - 4, sp.crs[0], 'end') + lab(x0 + 2, y0 - 4, sp.crs[1], 'start') + lab(x0 + 2, y1 + 11, sp.crs[2], 'start') + lab(x1 - 2, y1 + 11, sp.crs[3], 'end') + '</svg>';
+    const small = i => tr > 0 && sp.crs[i] < tr - 1e-9;
+    const lab = (x, y, v, anc, i) => '<text x="' + x + '" y="' + y + '" text-anchor="' + anc + '" class="pt' + (small(i) ? ' pw' : v !== sp.cr ? ' pa' : '') + '">R' + uf(v) + '</text>';
+    const rk = tr * k, cc = [[x1 - rk, y0 + rk], [x0 + rk, y0 + rk], [x0 + rk, y1 - rk], [x1 - rk, y1 - rk]];
+    const tools = tr > 0 ? [0, 1, 2, 3].filter(small).map(i => '<circle cx="' + cc[i][0].toFixed(1) + '" cy="' + cc[i][1].toFixed(1) + '" r="' + rk.toFixed(1) + '" class="pw" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2"/>').join('') : '';
+    return '<svg class="pic plan" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="모서리별 코너 R 그림' + (tools ? ' — 주황 점선은 공구(R' + uf(tr) + ')보다 작은 모서리' : '') + '"><path d="' + d + '" fill="currentColor" fill-opacity=".08" stroke="currentColor" stroke-width="1.5"/>' + tools +
+      lab(x1 - 2, y0 - 4, sp.crs[0], 'end', 0) + lab(x0 + 2, y0 - 4, sp.crs[1], 'start', 1) + lab(x0 + 2, y1 + 12, sp.crs[2], 'start', 2) + lab(x1 - 2, y1 + 12, sp.crs[3], 'end', 3) + '</svg>' + (tools ? '<small class="crnote">주황 점선 = 공구(R' + uf(tr) + ')보다 작은 모서리 → 아래 [직각 코너 만들기]로</small>' : '');
   }
   const toolSel = (u, sp, types, set) => { const m = machine(), ts = m.tools.filter(t => types.includes(t.type)).sort((a, b) => a.no - b.no); return u.fld('공구', u.select(sp.toolNo, [[0, '자동 선택 (권장)']].concat(ts.map(t => [t.no, C.toolLabel(t)])), set(v => { sp.toolNo = parseInt(v, 10) || 0; }))); };
   // 윤곽
@@ -1276,7 +1388,7 @@
         const name = prompt('공정 묶음 이름', g.name); if (!name) return;
         dbChange(() => { DB.bundles.push(C.opsToBundle(name, g.ops, machine())); }); toast('공정 묶음으로 저장했습니다.', 'ok');
       }, 'sm') + '</div>';
-    h += '<small>위에서부터 순서대로 가공합니다.</small>' + opCards(u, g.ops, fn => mutate(fn)) + '</div>';
+    h += '<small>위에서부터 순서대로 가공합니다.</small>' + opCards(u, g.ops, fn => mutate(fn), { gid: g.id }) + '</div>';
     return h;
   }
 
@@ -1314,7 +1426,7 @@
     if (!ops.length) return '';
     const W = 360, H = 250, L = 18, R = 250, top = 22, mid = 104, bot = H - 30;
     const iz = C.toNum(set.initialZ, 50), under = C.toNum(st.under, 0), zb = -st.sz, zu = -(st.sz + under);
-    const info = ops.map(op => { const t = tm.get(op.toolNo); return { op, t, d: C.opDepth(op, t, st) }; });
+    const info = ops.map(op => { const t = tm.get(op.toolNo); return { op, t, d: withPlanZ(g.id, op, C.opDepth(op, t, st)) }; });
     const rMax = Math.max(1, ...ops.map(o => C.toNum(o.r, 3))) + 2;
     const deep = Math.max(st.sz + under, ...info.map(x => -x.d.z)) * 1.06;
     const dc = Math.min(deep, Math.max(1, ...info.map(x => -x.d.z)) * 1.25); // 가공 깊이 구간을 크게 (아래 나머지는 압축)
@@ -1325,7 +1437,7 @@
       return mid + (f + (1 - f) * Math.min(1, (-z - dc) / Math.max(1e-6, deep - dc))) * lo;
     };
     const s = []; // svg 조각
-    const txt = (x, y, t, st2, anchor, bold) => '<text x="' + (+x).toFixed(1) + '" y="' + (+y).toFixed(1) + '" font-size="12"' + (bold ? ' font-weight="650"' : '') + ' style="fill:' + (st2 || 'var(--text)') + '" text-anchor="' + (anchor || 'start') + '">' + esc(t) + '</text>';
+    const txt = (x, y, t, st2, anchor, bold) => '<text x="' + (+x).toFixed(1) + '" y="' + (+y).toFixed(1) + '" font-size="12"' + (bold ? ' font-weight="700"' : '') + ' style="fill:' + (st2 || 'var(--text)') + '" text-anchor="' + (anchor || 'start') + '">' + esc(t) + '</text>';
     const right = []; // 오른쪽 기준선 이름표 (겹치지 않게 나중에 배치)
     const hline = (z, label, color, dash) => { const y = Y(z); s.push('<line x1="' + (L - 6) + '" x2="' + (R + 6) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" style="stroke:' + color + '" stroke-width="1.2" ' + (dash ? 'stroke-dasharray="4 3"' : '') + '/>'); right.push({ y, label, color }); };
     // 소재·하부 여유
@@ -1441,7 +1553,7 @@
       // 계산 정보
       let info = '';
       if (t && C.OP_TYPES[op.type].tools.includes(t.type)) {
-        const d = C.opDepth(op, t, st);
+        const d = withPlanZ(opts && opts.gid, op, C.opDepth(op, t, st));
         const vc = Math.PI * t.dia * cnd.rpm / 1000, ref = C.refConditions(op.type, t, st.material);
         info += '공구 끝 <b>Z' + uf(d.z) + '</b>';
         if (isDr) info += ' · 직경부 깊이 ' + d.full + ' · 끝각 길이 ' + d.tip;
@@ -1487,11 +1599,12 @@
     let h = !P.groups.length ? '<span class="sb">' + ico('i-plus') + '가공을 추가하세요 (왼쪽 [+ 가공 추가])</span>'
       : !ne && S.nc.edited && !S.nc.editVerify ? u.btn(ico('i-warn') + '고친 G코드 — 재검증 필요', () => openDrawer('code'), 'sb warn', 'title="G코드를 손으로 고쳤습니다. [수정 완료] 또는 [수정본 재검증]을 눌러 다시 검증해야 저장할 수 있습니다"') // [V0.11 검토] 재검증 전에는 '검증 통과'라고 하지 않음
       : u.btn(ico(ne ? 'i-x' : nw ? 'i-warn' : 'i-check') + (ne ? '오류 ' + ne + '건 — NC 차단' : nw ? '경고 ' + nw + '건' : '검증 통과'), () => openDrawer('check'), 'sb ' + (ne ? 'err' : nw ? 'warn' : 'ok'), 'title="검증 결과 보기"');
+    if (fixMode()) h = '<span class="pill fix" role="status" title="NC 에는 보정한 포켓의 정삭만 나갑니다. 원래 가공 뒤 원점을 다시 잡지 말고 실행하세요">보정 가공 모드</span>' + h;
     if (ds.ok && ds.test) h += '<span class="pill warn" title="관리자가 실가공 검증을 승인하기 전까지 NC 파일은 TEST 로 표시됩니다">검증용(TEST)</span>';
     h += '<span class="sbsep"></span>';
     if (S.est) h += '<span class="sb" title="급속 ' + m.rapid + 'mm/min, 공구 교환 ' + m.tcSec + '초 기준 추정 (가감속·주축 가속 미반영). 장비 값은 [장비·공구]에서 수정">예상 시간 약 ' + fmtSec(S.est.total) + '</span><span class="sbsep"></span>';
     const tools = new Set(S.V.plan.steps.map(s => s.toolNo));
-    h += '<span class="sb">공구 ' + tools.size + ' · 공정 ' + S.V.plan.steps.length + '</span>';
+    h += '<span class="sb sbopt">공구 ' + tools.size + ' · 공정 ' + S.V.plan.steps.length + '</span>';
     h += '<span class="sbspace"></span>';
     h += u.btn('검증 결과', () => toggleDrawer('check'), 'sb' + (S.drawer && S.bottomTab === 'check' ? ' on' : ''));
     h += u.btn('G코드', () => toggleDrawer('code'), 'sb' + (S.drawer && S.bottomTab === 'code' ? ' on' : ''));
@@ -1609,7 +1722,7 @@
       if (cur > 0 && i > lines.length - 4 && /^(?:N\d+\s+)?(?:M30|M02)\s*$|^%\s*$/.test(l)) cur = -1; // 끝맺음 (M30 · %)
       opOf[i + 1] = cur; if (cur > 0) ops[ops.length - 1].l1 = i + 1;
     });
-    const tint = new Map(); ops.forEach(o => { if (!tint.has(o.toolNo)) tint.set(o.toolNo, tint.size % 8); o.tint = tint.get(o.toolNo); });
+    const TN = [0, 4, 2, 6, 1, 3, 5, 7], tint = new Map(); ops.forEach(o => { if (!tint.has(o.toolNo)) tint.set(o.toolNo, TN[tint.size % 8]); o.tint = tint.get(o.toolNo); }); // [V2] 비슷한 파랑·보라·남색(tn1·tn4·tn7)이 연달아 오지 않게
     ncSecSrc = text; ncSec = { lines, opOf, ops, byIdx: new Map(ops.map(o => [o.idx, o])) };
     return ncSec;
   }
@@ -2319,7 +2432,7 @@
   }
   function renderHUD(src) {
     const err = src && src.errors && src.errors.length;
-    const leg = [['센터', 'var(--c-center)'], ['드릴', 'var(--c-drill)'], ['탭', 'var(--c-tap)'], ['엔드밀(포켓·윤곽)', 'var(--c-pocket)'], ['평면', 'rgb(158,184,204)'], ['모따기', 'rgb(230,77,140)'], ['관통', '#22262c']].map(x => '<span><i style="background:' + x[1] + '"></i>' + x[0] + '</span>').join('');
+    const tg = window.PCAM_UI.tagRGB || (() => '#888'), leg = [['센터', tg(1)], ['드릴', tg(2)], ['탭', tg(3)], ['엔드밀(포켓·윤곽)', tg(4)], ['평면', tg(5)], ['모따기', tg(6)], ['관통', tg('thru')]].map(x => '<span><i style="background:' + x[1] + '"></i>' + x[0] + '</span>').join('');
     let msg = '';
     if (!src) msg = '<div class="box" style="color:var(--warn)">' + (S.nc.edited ? '수정한 G코드는 재검증 후 시뮬레이션됩니다.' : '표시할 G코드가 없습니다 — ' + esc(S.nc.blocked || '가공을 추가하세요')) + '</div>';
     else if (err) msg = '<div class="box" style="color:var(--err)">✖ NC 검증 오류 ' + err + '건 — 시뮬레이션은 참고용입니다</div>';
@@ -3159,7 +3272,7 @@
       h += '<div class="sect">' + lockSection(u) + '</div>';
       h += '<div class="sect"><b>소리·언어</b>' + u.check(s.sound, v => { s.sound = v; saveDB(); if (v) beep(); }, 'NC 생성 차단·검증 오류 시 경고음') +
         '<small>화면은 한국어, NC 파일 주석은 장비 호환을 위해 영문(ASCII)으로 출력됩니다.</small></div>';
-      h += '<div class="sect"><b>공유·버전</b><div class="row">' + u.btn(ico('i-share') + '공유 링크·QR코드', () => openShare(), 'sm') + u.btn('업그레이드 / 버전 정보', () => openVersion(), 'sm') + u.btn('가공 기록 (' + (DB.records || []).length + ')', () => openRecords(), 'sm', 'title="NC 저장·작업 결과 기록 (NC 해시로 추적)"') + u.btn('도움말·용어집', () => openHelp(), 'sm') + '</div>' +
+      h += '<div class="sect"><b>공유·버전</b><div class="row">' + u.btn(ico('i-r-share') + '공유 링크·QR코드', () => openShare(), 'sm') + u.btn('업그레이드 / 버전 정보', () => openVersion(), 'sm') + u.btn('가공 기록 (' + (DB.records || []).length + ')', () => openRecords(), 'sm', 'title="NC 저장·작업 결과 기록 (NC 해시로 추적)"') + u.btn('도움말·용어집', () => openHelp(), 'sm') + '</div>' +
         '<small class="ver">푸른 AI CAM ' + C.VERSION + ' (' + C.BUILD_DATE + ')</small></div>';
       h += '<div class="sect"><b>데이터 백업·복원</b><div class="row">' +
         u.btn('전체 백업 (JSON)', () => backupAll(), 'sm') + u.btn('백업 복원', () => pickFile('.json', restoreAll), 'sm') + '</div>' +
