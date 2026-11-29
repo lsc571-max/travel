@@ -33,9 +33,6 @@
     out('(MACHINE: ' + (ncText(machine.name, 30) || 'MC') + ')', false);
     out('(MATERIAL: ' + ncText(st.material) + ' STOCK ' + fmt(st.sx) + ' X ' + fmt(st.sy) + ' X ' + fmt(st.sz) + ')', false);
     out('(' + set.wcs + ' X0Y0=' + ORIGIN_NC[st.origin] + ' Z0=TOP)', false);
-    // [V0.10] 이미 깎인 곳 빠르게 지나가기: 소재 높이표를 공정 순서대로 갱신하면서, 허공인 수평 직선 구간만 이송을 올림 (ops/air-feed.js)
-    const airOn = !!set.airFeed && !!P.AIR, airModel = airOn ? P.AIR.model(st) : null, air = { on: airOn, len: 0, saved: 0, n: 0, why: airModel && !airModel.ok ? airModel.why : '' };
-    const AIR_MILL = { pocket: 1, contour: 1, face: 1 }, flatTool = t => t && (t.type === 'endmill' || t.type === 'facemill') && t.dia >= 3;
     const used = [];
     plan.steps.forEach(s => { if (s.tool && !used.includes(s.tool)) used.push(s.tool); });
     const tname = t => t.type === 'tap' ? 'TAP M' + fmt(t.dia) + ' P' + fmt(t.pitch)
@@ -48,6 +45,10 @@
     const firstRun = !!set.firstRun, fpct = Math.max(10, Math.min(100, Math.round(P.toNum(set.firstFeed, 50)))) / 100;
     const fF = f => firstRun ? Math.max(1, Math.round(f * fpct)) : f;
     if (firstRun) out('(FIRST RUN MODE - M00 BEFORE EACH OP, CUTTING FEED ' + Math.round(fpct * 100) + ' PERCENT)', false);
+    // [V0.10] 이미 깎인 곳 빠르게 지나가기: 소재 높이표를 공정 순서대로 갱신하면서, 허공인 수평 직선 구간만 이송을 올림 (ops/air-feed.js)
+    // 첫 가공 모드(이송을 낮춰 확인하는 모드)에서는 올리지 않는다
+    const airOn = !!set.airFeed && !!P.AIR && !firstRun, airModel = airOn ? P.AIR.model(st) : null, air = { on: airOn, len: 0, saved: 0, n: 0, why: set.airFeed && firstRun ? '첫 가공 모드에서는 이송을 올리지 않습니다.' : airModel && !airModel.ok ? airModel.why : '' };
+    const AIR_MILL = { pocket: 1, contour: 1, face: 1 }, flatTool = t => t && (t.type === 'endmill' || t.type === 'facemill') && t.dia >= 3;
     const restart = !!set.restart; let nRestart = 0; // [V0.6] 공구별 재시작 블록 (N100, N200 …)
     // M00 은 장비에 따라 주축·절삭유를 멈추므로, 다시 지령
     // [V0.6 검토] 공구 교환 공정은 M06 바로 뒤(G43 이동 전)에 멈춰 H·G54 를 먼저 확인. 같은 공구 연속 공정은 진입 전에 멈춤
@@ -154,6 +155,8 @@
       L = B.map(b => { if (!b.num) return b.s; k++; return 'N' + (((k * inc - 1) % 99999) + 1) + ' ' + b.s; });
     } else L = B.map(b => b.s);
     // [V0.6] NC 해시 (이 줄을 뺀 전체 내용 기준) — 작업 기록·승인과 대조
+    // [V0.10] 빠른 이송 구간이 실제로 있으면 머리말에 작업자 안내 (앞 공정을 건너뛰고 실행하면 안 됨). 해시 줄 바로 아래
+    if (air.len > 0) L.splice(hashAt, 0, '(FAST FEED IN CUT-AWAY AREAS - RUN ALL OPERATIONS IN ORDER)');
     const hash = P.ncHash(L.join('\n'));
     L.splice(hashAt, 0, '(NC HASH ' + hash + ' - PUREUN AI CAM ' + VERSION + ')');
     air.len = r3(air.len); air.saved = Math.round(air.saved);

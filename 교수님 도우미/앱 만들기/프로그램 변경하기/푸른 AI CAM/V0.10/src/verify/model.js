@@ -239,6 +239,9 @@
     });
     if (!plan.steps.length) add('error', 11, '가공할 홀/공정이 없습니다.');
     plan.info.forEach(m => add('info', 11, m));
+    // [V0.10] 빠른 이송 + 재시작 블록: 앞 공정을 건너뛰고 중간부터 실행하면 '이미 깎인 곳'이 실제로는 안 깎였을 수 있음 → 경고
+    if (set.airFeed && set.restart) add('warn', 11, '[이미 깎인 곳은 빠르게 지나가기]와 [재시작 블록]을 함께 켰습니다. 재시작 블록으로 중간부터 실행할 때는 앞 공정이 모두 끝난 상태여야 합니다 — 앞 공정을 건너뛰면 빠른 이송으로 소재에 닿을 수 있습니다.');
+    if (set.airFeed && set.firstRun) add('info', 11, '첫 가공 모드에서는 [이미 깎인 곳은 빠르게 지나가기]를 적용하지 않습니다 (이송을 낮춰 확인하는 모드).');
     // [V0.10] 모따기 따라가기 안내: 포켓·윤곽과 같은 자리에 있는데 따로 입력한 모따기 / 따라가던 가공이 없어진 모따기
     if (P.followCandidate) project.groups.forEach(g => {
       const sp = g.spec; if (!sp || sp.kind !== 'chamfer') return;

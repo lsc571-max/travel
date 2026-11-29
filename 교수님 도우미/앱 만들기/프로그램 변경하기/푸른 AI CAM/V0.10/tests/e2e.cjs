@@ -968,7 +968,7 @@ function serve() {
     // 글꼴·줄바꿈
     const f9 = await U(async () => { await document.fonts.ready; const cs = getComputedStyle(document.body); return { ok: document.fonts.check('16px Pretendard'), w: [...document.fonts].filter(f => /Pretendard/.test(f.family)).map(f => f.weight).sort().join(','), fam: cs.fontFamily.split(',')[0], wb: cs.wordBreak, ver: document.querySelector('#top').textContent }; });
     ok('[V0.9] 글꼴 Pretendard 가 파일 안에 들어 있음 (400·600·700), 바깥 요청 없음', f9.ok && f9.w === '400,600,700' && /Pretendard/.test(f9.fam) && reqs.length === 0, JSON.stringify([f9, reqs]));
-    ok('[V0.9] 글은 단어 단위로 줄바꿈 (keep-all), 화면에 V0.9 표시', f9.wb === 'keep-all' && /V0\.9/.test(f9.ver), JSON.stringify(f9));
+    ok('[V0.9] 글은 단어 단위로 줄바꿈 (keep-all), 화면에 버전 표시', f9.wb === 'keep-all' && /V0\.\d+/.test(f9.ver), JSON.stringify(f9));
     // 예제 프로젝트
     await pv.click('#btnProjects'); await sleep(250); await pv.click('#btnSample'); await sleep(600);
     const ex = await U(() => { const u = window.__PCAM_UI__, ds = u.downloadState(); return { name: u.P.name, n: u.P.groups.length, ok: ds.ok, steps: u.S.V.plan.steps.map(s => s.type).join(','), errs: u.S.V.issues.filter(i => i.level === 'error').length, np: Object.keys(u.DB.projects).length, vok: !!(u.S.nc.verify && !u.S.nc.verify.errors.length) }; });

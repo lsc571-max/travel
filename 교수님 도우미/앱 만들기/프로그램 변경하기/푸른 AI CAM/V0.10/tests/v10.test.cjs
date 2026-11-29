@@ -255,6 +255,21 @@ test('모따기 따라가기: 포켓 크기·위치를 바꾸면 모따기도 �
   // 자기 자신·구멍 그룹은 따라갈 수 없음
   ch.spec.follow = ch.id; assert.equal(C.followTarget(p, ch), null);
 });
+test('빠른 이송: 첫 가공 모드에서는 올리지 않음, 켜면 NC 머리말에 작업자 안내, 재시작 블록과 함께 켜면 경고', () => {
+  const { m, p } = twoPockets(); p.settings.airFeed = true;
+  let r = run(p, m);
+  assert.ok(r.g.air.len > 100); assert.match(r.g.text, /\(FAST FEED IN CUT-AWAY AREAS - RUN ALL OPERATIONS IN ORDER\)/);
+  assert.ok(!r.V.issues.some(i => /재시작 블록/.test(i.msg)));
+  p.settings.firstRun = true; r = run(p, m);
+  assert.equal(r.g.air.on, false); assert.equal(r.g.air.len, 0); assert.match(r.g.air.why, /첫 가공 모드/); assert.ok(!/FAST FEED IN CUT-AWAY/.test(r.g.text));
+  const plan = Math.max(...Object.values(C.cutFeedOf(r.V.plan))), fs = (r.g.text.match(/F[\d.]+/g) || []).map(x => parseFloat(x.slice(1)));
+  assert.ok(Math.max(...fs) <= plan, '첫 가공 모드: 모든 이송이 계획 이송 이하');
+  assert.equal(r.v.errors.length, 0, r.v.errors.map(e => e.msg).join('|'));
+  p.settings.firstRun = false; p.settings.restart = true; r = run(p, m);
+  assert.ok(r.V.issues.some(i => i.level === 'warn' && /재시작 블록/.test(i.msg) && /빠르게/.test(i.msg)));
+  assert.equal(r.v.errors.length, 0, r.v.errors.map(e => e.msg).join('|'));
+  p.settings.airFeed = false; r = run(p, m); assert.ok(!r.V.issues.some(i => /빠르게/.test(i.msg)), '끄면 안내·경고 없음');
+});
 test('새 설정 기본값: 새 프로젝트는 순서 자동 정리 켬·빠른 이송 끔, 이전 파일(값 없음)은 둘 다 끔', () => {
   const { p } = mkProject();
   assert.deepEqual([p.settings.autoOrder, p.settings.airFeed, p.settings.airPct], [true, false, 300]);
