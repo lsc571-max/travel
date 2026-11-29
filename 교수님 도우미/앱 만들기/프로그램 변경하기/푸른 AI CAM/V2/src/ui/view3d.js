@@ -21,6 +21,7 @@
   window.PCAM_UI.createView3D = function (host, hooks) {
     const THREE = window.THREE;
     const api = { ok: false };
+    const disposeTree = g => g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); // 3D 묶음 정리 (3곳 공용)
     if (!THREE) { host.innerHTML = '<div class="v3-msg">3D 라이브러리를 불러오지 못했습니다.</div>'; return api; }
     let renderer;
     try { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); }

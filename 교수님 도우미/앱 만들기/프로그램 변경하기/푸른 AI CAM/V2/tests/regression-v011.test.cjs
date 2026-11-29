@@ -16,16 +16,15 @@ const DATE = new Date(2026, 10, 29, 9, 0);
 const norm = t => t.replace(/\(PUREUN AI CAM V[\d.]+ [^)]*\)/, '(PUREUN AI CAM)').replace(/\n\(NC HASH [^)]*\)/, '');
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const CHANGED = ['engine/common.js', 'engine/geom.js', 'engine/project.js', 'ops/pocket.js', 'ops/pocket-corner.js', 'process/plan.js', 'process/hole-wizard.js', 'process/pocket-wizard.js', 'post/fanuc.js', 'verify/model.js',
-  'ops/chamfer.js', 'process/mill-wizard.js', 'verify/nc-fanuc.js']; // [V1 검토] 모따기 모서리별 R 따라가기 · 보정 가공 NC 생소재 검증 차단
+  'ops/chamfer.js', 'process/mill-wizard.js', 'verify/nc-fanuc.js',
+  'post/registry.js', 'sim/stock-sim.js']; // [V2] 소재 크기 보호 · 3D 찍기 빠르게 (결과 동일 — regression-v1 이 확인) // [V1 검토] 모따기 모서리별 R 따라가기 · 보정 가공 NC 생소재 검증 차단
 
 test('V1 에서 바뀐 엔진 파일은 목록뿐 (나머지는 V0.11 과 같음)', { skip: !has && 'V0.11 폴더 없음' }, () => {
   const mods = JSON.parse(fs.readFileSync(path.join(NEW_DIR, 'modules.json'), 'utf8')), oldMods = JSON.parse(fs.readFileSync(path.join(OLD_DIR, 'modules.json'), 'utf8'));
   assert.deepEqual(mods, oldMods, '모듈 목록');
   const diff = mods.core.filter(f => fs.readFileSync(path.join(OLD_DIR, f), 'utf8') !== fs.readFileSync(path.join(NEW_DIR, f), 'utf8'));
   assert.deepEqual(diff.filter(f => !CHANGED.includes(f)), [], '목록 밖 변경');
-  // [V1 재검증] 저장 모듈은 'NC 저장 때의 포켓 지문(cutRefs)' 읽기 두 줄만 추가 — 그 밖은 같아야 함
-  const noCut = t => t.split('\n').filter(l => !/cutRefs|\[V1 재검증\] 전체 NC 저장 때의 포켓 지문/.test(l)).join('\n');
-  assert.equal(noCut(fs.readFileSync(path.join(NEW_DIR, 'ui/storage.js'), 'utf8')), noCut(fs.readFileSync(path.join(OLD_DIR, 'ui/storage.js'), 'utf8')), '저장 모듈');
+  // 저장 모듈(ui/storage.js)은 V1(cutRefs)·V2(프로젝트별 읽기 보호·창 두 개)에서 일부러 바꿈 — e2e 의 저장·창 두 개 시험이 확인
   console.log('  바뀐 엔진 파일 ' + diff.length + '개: ' + diff.join(', '));
 });
 

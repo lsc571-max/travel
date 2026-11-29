@@ -1282,7 +1282,7 @@ details.refnote[open]>summary .rsub{display:none}
 .titem.s-ok .st{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 @media (hover:hover) and (min-width:901px){:root:not([data-dense]) .titem:not(:hover):not(.sel):not(:focus-within) .qa{visibility:hidden}}
 .titem:not(.sel):not(:hover) .cdot{display:none}
-.titem .ord{flex:none;min-width:20px;height:20px;padding:0 5px;border-radius:var(--r-pill);background:var(--surface3,var(--surface2));color:var(--text2);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.titem .ord{flex:none;min-width:20px;height:20px;padding:0 5px;border-radius:var(--r-pill);background:var(--surface3,var(--surface2));color:var(--text2);font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 .titem .tx small.pre{color:var(--warn);white-space:normal}
 .titem.sel:focus-visible{outline:3px solid var(--text);outline-offset:2px}
 
@@ -1291,13 +1291,13 @@ details.refnote[open]>summary .rsub{display:none}
 .genrow.staged .gz,.genrow.staged .gw,.genrow.staged .gf{text-align:right;font-variant-numeric:tabular-nums;font-size:var(--fs-2);white-space:nowrap}
 .genrow.staged small{grid-column:2/-1}
 .genrow.gh{padding:2px 0 4px;border-bottom:1px solid var(--line2)}
-.genrow.gh span{font-size:12px;color:var(--muted);font-weight:600}
+.genrow.gh span{font-size:13px;color:var(--muted);font-weight:600}
 .genrow.gh span:nth-child(n+3){text-align:right}
 .genrow.st-rough .num{background:var(--st-rough);color:var(--surface)}
 .genrow.st-semi .num{background:var(--st-semi);color:var(--surface)}
 .genrow.st-fin .num{background:var(--st-fin-bg);color:var(--st-fin);box-shadow:inset 0 0 0 2px var(--st-fin)}
 .genrow.st-corner .num{background:var(--st-semi-bg);color:var(--st-semi);box-shadow:inset 0 0 0 2px var(--st-semi)}
-.genrow .stg{font-style:normal;font-size:12px;font-weight:700;padding:0 6px;border-radius:var(--r-pill);margin-left:4px;vertical-align:1px;white-space:nowrap}
+.genrow .stg{font-style:normal;font-size:13px;font-weight:700;padding:0 6px;border-radius:var(--r-pill);margin-left:4px;vertical-align:1px;white-space:nowrap}
 .genrow.st-rough .stg{background:var(--st-rough-bg);color:var(--st-rough)}
 .genrow.st-semi .stg,.genrow.st-corner .stg{background:var(--st-semi-bg);color:var(--st-semi)}
 .genrow.st-fin .stg{background:var(--st-fin-bg);color:var(--st-fin)}
@@ -1365,3 +1365,10 @@ svg.pic .pw{color:var(--warn)}svg.pic .pt.pw{fill:var(--warn)}
 .autov{display:block;color:var(--text2);margin-top:4px}
 .modenum{gap:6px;align-items:center;margin-top:6px}.modenum input{max-width:120px}
 dialog.narrow:has(#btnAdvOk){width:min(620px,94vw)}
+/* NC 저장 창: 빠진 점검 줄 표시 */
+label.chk.miss{outline:2px solid var(--err);outline-offset:2px;border-radius:6px;background:var(--err-soft)}
+.chkmsg{color:var(--err);font-weight:700;margin:6px 0 0;min-height:1em}
+.dbody input[type=checkbox].ncChk{width:22px;height:22px}
+/* 어두운 화면: 가공 타일의 파스텔 꽉 찬 색이 [다음 할 일]보다 튀던 것 → 고른 줄·속성 머리만 꽉 찬 색 */
+:root[data-theme="dark"] .titem:not(.sel) .tile:not(.sm){background:color-mix(in srgb,var(--k) 26%,var(--surface));color:var(--k);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k) 45%,transparent)}
+.advcard.err{border-color:var(--err)}

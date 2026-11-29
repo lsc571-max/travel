@@ -627,7 +627,7 @@ function serve() {
     // 오류가 든 접힌 줄은 저절로 펼쳐짐 + 목록·NC 저장에 표시
     await p9.click('#rightBody details[data-sec="opt"] > summary'); await sleep(100);
     await p9.evaluate(() => { const U = window.__PCAM_UI__; U.mutate(() => { U.P.groups[2].spec.draft = 80; }); }); await sleep(300);
-    const s3 = await p9.evaluate(() => ({ adv: document.querySelector('#rightBody details[data-sec="adv"]').open, mark: !!document.querySelector('#rightBody details[data-sec="adv"] summary .am.err'), ferr: !!document.querySelector('#rightBody details[data-sec="adv"] .fld.ferr'), row: document.querySelector('#tree .titem.sel').classList.contains('s-err'), blocked: document.querySelector('#btnDownload').classList.contains('blocked'), next: document.querySelector('#tree .nextstep').className + '|' + document.querySelector('#tree .nextstep b').textContent }));
+    const s3 = await p9.evaluate(() => ({ adv: document.querySelector('#rightBody details[data-sec="adv"]').open, mark: !!document.querySelector('#rightBody details[data-sec="adv"] summary .am.err'), ferr: !!document.querySelector('#rightBody details[data-sec="adv"] .fld.ferr, #rightBody details[data-sec="adv"] .advcard.err') /* [V2] 세부 설정 칸은 작은 창 안 → 카드에 빨간 줄 */, row: document.querySelector('#tree .titem.sel').classList.contains('s-err'), blocked: document.querySelector('#btnDownload').classList.contains('blocked'), next: document.querySelector('#tree .nextstep').className + '|' + document.querySelector('#tree .nextstep b').textContent }));
     ok('[V0.7] 오류가 있는 접힌 줄(고급 설정)은 저절로 펼쳐지고 ! 표시', s3.adv && s3.mark && s3.ferr, JSON.stringify(s3));
     ok('[V0.7] 오류는 숨기지 않음: 목록 줄 빨간 표시 · NC 저장 차단 · 다음 할 일 = 오류 고치기', s3.row && s3.blocked && /err/.test(s3.next) && /오류/.test(s3.next), JSON.stringify(s3));
     await p9.click('#rightBody details[data-sec="adv"] > summary'); await sleep(200);
@@ -638,7 +638,7 @@ function serve() {
     ok('[V0.7] 다른 가공을 골랐다 돌아오면 다시 접힘', await p9.evaluate(() => !document.querySelector('#rightBody details[data-sec="adv"]').open));
     // [독립 검증 반영] 오류는 알맞은 칸·줄에, 접힌 안쪽 칸이 가져가지 않음
     await p9.evaluate(() => { const U = window.__PCAM_UI__; U.mutate(() => { U.P.groups[2].spec.stepover = 5; }); }); await sleep(300);
-    const sA = await p9.evaluate(() => { const adv = document.querySelector('#rightBody details[data-sec="adv"]'), f = adv.querySelector('.fld.ferr'); return { adv: adv.open, lbl: f ? f.querySelector('span').textContent : '', opt: document.querySelector('#rightBody details[data-sec="opt"]').open }; });
+    const sA = await p9.evaluate(() => { const adv = document.querySelector('#rightBody details[data-sec="adv"]'), f = adv.querySelector('.fld.ferr'), c = adv.querySelector('.advcard.err'); return { adv: adv.open, lbl: f ? f.querySelector('span').textContent : c ? c.textContent : '', opt: document.querySelector('#rightBody details[data-sec="opt"]').open }; });
     ok('[V0.7] 경로 간격 오류 → [고급 설정]이 펼쳐지고 [경로 간격] 칸에 표시 ([옵션]의 공구 칸이 아님)', sA.adv && /경로 간격/.test(sA.lbl) && !sA.opt, JSON.stringify(sA));
     await p9.evaluate(() => { const U = window.__PCAM_UI__; U.mutate(() => { U.P.groups[2].spec.stepover = 50; U.P.clamps.push({ id: 'ct', x: 60, y: 35, w: 30, h: 30, height: 30 }); }); }); await sleep(300);
     const sB = await p9.evaluate(() => ({ al: [...document.querySelectorAll('#rightBody .alerts')].map(a => a.textContent).join(' '), edit: document.querySelector('#rightBody details.adv').open }));
@@ -1163,10 +1163,12 @@ function serve() {
     ok('[V0.10] [순서 자동으로 정리하기] 한 번으로 고침', await X(() => { const u = window.__PCAM_UI__; return u.P.settings.autoOrder === true && u.S.V.issues.filter(i => i.advice && i.advice.kind === 'order').every(i => i.advice.done); }));
     // --- 포켓 코너 처리
     await X(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups[1].spec.cr = 0; }); u.S.sel = { kind: 'group', gid: u.P.groups[1].id, hid: null }; u.S.openSec = { adv: true }; u.renderAll(); }); await px.click('#railProps'); await sleep(300);
-    await px.click('#rightBody details.acc[data-sec="adv"] [data-corner="plunge"]'); await sleep(500); // [V1] 코너 처리 = 그림 단추
+    // [V2] 코너 처리는 세부 설정 작은 창 안: 열고 → 고르고 → [확인 — 적용]
+    const advPick = async (pg, sels) => { await pg.click('#btnAdvOpen'); await sleep(400); for (const q of [].concat(sels)) { await pg.click('#dlg2 ' + q); await sleep(250); } await pg.click('#btnAdvOk'); await sleep(500); };
+    await advPick(px, '[data-corner="plunge"]'); // [V1] 코너 처리 = 그림 단추
     const c1 = await X(() => { const u = window.__PCAM_UI__, g = u.P.groups[1], st = u.S.V.plan.steps.find(s => s.type === 'pocketCorner'); const L = u.S.nc.text.split('\n'), i0 = L.findIndex(l => /POCKET CORNER/.test(l)); return { ops: g.ops.map(o => o.type), z: st ? st.z : null, plunges: i0 < 0 ? 0 : L.slice(i0, i0 + 20).filter(l => /^G01 .* Z-/.test(l) || /^G01 X.* Y.*$/.test(l)).length, ok: u.downloadState().ok, verr: u.S.nc.verify.errors.map(e => e.msg).slice(0, 2), match: u.S.nc.verify.match, warn: u.S.V.issues.filter(i => /벽 밖으로/.test(i.msg)).length, old: u.S.V.issues.filter(i => /모서리는 R/.test(i.msg)).length, extra: !!document.querySelector('#rightBody details.acc[data-sec="adv"]') }; });
     ok('[V0.10] 포켓 [코너 처리] → [엔드밀로 코너 파기]: 측벽 정삭 뒤에 코너 파기 공정, 바닥보다 0.1 더(Z-6.6), 독립 검증 통과', c1.ops.join() === 'pocketRough,pocketFloor,pocketWall,pocketCorner' && c1.z === -6.6 && c1.plunges === 4 && c1.ok && c1.verr.length === 0 && c1.match && c1.warn >= 1 && c1.old === 0, JSON.stringify(c1));
-    await px.click('#rightBody details.acc[data-sec="adv"] [data-corner="drill"]'); await sleep(500);
+    await advPick(px, '[data-corner="drill"]');
     const c2 = await X(() => { const u = window.__PCAM_UI__, g = u.P.groups[1]; return { ops: g.ops.map(o => o.type), relief: g.spec.relief, corner: g.spec.corner, notes: u.S.V.issues.filter(i => i.level === 'error').map(i => i.msg).slice(0, 2) }; });
     ok('[V0.10] [드릴로 먼저 뚫기] = 예전 모서리 릴리프 구멍 (포켓 전에 센터·드릴)', c2.corner === 'drill' && c2.relief === true && !c2.ops.includes('pocketCorner') && (c2.ops.includes('drill') || c2.ops.includes('peck') || c2.notes.some(n => /릴리프/.test(n))), JSON.stringify(c2));
     await X(() => { const u = window.__PCAM_UI__; u.mutate(() => { const s2 = u.P.groups[1].spec; s2.corner = 'mill'; s2.relief = false; }); }); await sleep(300);
@@ -1548,7 +1550,7 @@ function serve() {
     ok('[V1] 버전 표기: 파일 이름(pureun-ai-cam_' + VER + '.html)·창 제목·머리글·NC 주석에 ' + VER, /^V\d+$/.test(VER) && HTML_NAME === 'pureun-ai-cam_' + VER + '.html' && vt.title === '푸른 AI CAM ' + VER && vt.tag === VER && new RegExp('PUREUN AI CAM ' + VER + '\\b').test(nc1), JSON.stringify([HTML_NAME, vt, nc1]));
     // 목록 순서 = NC 순서 (새 프로젝트), 머리글 문구가 실제 방식과 같음
     const lo = await W(() => { const u = window.__PCAM_UI__, t = document.querySelector('#tree .sect-t'); return { ord: u.P.settings.toolOrder, head: t.textContent, title: t.title }; });
-    ok('[V1] 새 프로젝트는 목록 순서대로 NC (toolOrder group), 목록 머리글 "위에서부터 이 순서로"', lo.ord === 'group' && /위에서부터 이 순서로/.test(lo.head), JSON.stringify(lo));
+    ok('[V1] 새 프로젝트는 목록 순서대로 NC (toolOrder group), 목록 머리글 "위에서부터 이 순서로" ([V2] "번호 순서로 NC" + 번호)', lo.ord === 'group' && /위에서부터 이 순서로|번호 순서로 NC/.test(lo.head), JSON.stringify(lo));
     await W(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.settings.toolOrder = 'tool'; }); }); await sleep(300);
     const lo2 = await W(() => document.querySelector('#tree .sect-t').textContent);
     ok('[V1] 공구 교환 최소화로 바꾸면 머리글이 "공구별로 모아서" (예전: 공구별로 깎는데도 "위에서부터")', /공구별로 모아서/.test(lo2), lo2);
@@ -1576,17 +1578,20 @@ function serve() {
     await pv.click('#rightBody button:has-text("네 모서리를 R6 로 되돌리기")'); await sleep(300);
     // 코너 돌며 파기 · 마모 보정 · 측벽 먼저
     await W(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups[1].spec.cr = 1; }); u.S.openSec = { adv: true, opt: true }; u.renderAll(); }); await sleep(300);
-    await pv.click('#rightBody [data-corner="helix"]'); await sleep(400);
-    await pv.click('#rightBody [data-wear="0.02"]'); await sleep(400);
+    await pv.click('#btnAdvOpen'); await sleep(400); await pv.click('#dlg2 [data-corner="helix"]'); await sleep(300); await pv.click('#dlg2 [data-wear="0.02"]'); await sleep(300); await pv.click('#btnAdvOk'); await sleep(500); // [V2] 세부 설정 창
     await pv.click('#rightBody [data-forder="wall"]'); await sleep(500);
-    const c3 = await W(() => { const u = window.__PCAM_UI__, g = u.P.groups[1], L = u.S.nc.text.split('\n'), i0 = L.findIndex(l => /POCKET CORNER/.test(l)); return { ops: g.ops.map(o => o.type), how: (g.ops.find(o => o.type === 'pocketCorner') || {}).how, wear: (g.ops.find(o => o.type === 'pocketWall') || {}).wear, helix: i0 < 0 ? 0 : L.slice(i0).filter(l => /^G03 .*Z-/.test(l)).length, errs: u.S.V.issues.filter(i => i.level === 'error').length, verr: u.S.nc.verify.errors.length, on: [...document.querySelectorAll('#rightBody .picb.on')].map(b => b.dataset.corner).join() }; });
+    const c3 = await W(() => { const u = window.__PCAM_UI__, g = u.P.groups[1], L = u.S.nc.text.split('\n'), i0 = L.findIndex(l => /POCKET CORNER/.test(l)); return { ops: g.ops.map(o => o.type), how: (g.ops.find(o => o.type === 'pocketCorner') || {}).how, wear: (g.ops.find(o => o.type === 'pocketWall') || {}).wear, helix: i0 < 0 ? 0 : L.slice(i0).filter(l => /^G03 .*Z-/.test(l)).length, errs: u.S.V.issues.filter(i => i.level === 'error').length, verr: u.S.nc.verify.errors.length, on: g.spec.corner === 'mill' ? g.spec.cornerHow : g.spec.corner /* [V2] 그림 단추는 세부 설정 창 안 → 저장값으로 확인 */ }; });
     ok('[V1] 그림 단추 [엔드밀 돌면서 파기] + 마모 0.02 + [측벽 먼저]: [V1 검토] 마모 보정을 켜면 바닥 먼저 → 공정 황삭→바닥→측벽→코너(나선), NC 에 G03 나선 하강, 검증 통과', c3.ops.join() === 'pocketRough,pocketFloor,pocketWall,pocketCorner' && c3.how === 1 && c3.wear === 0.02 && c3.helix > 8 && c3.errs === 0 && c3.verr === 0 && c3.on === 'helix', JSON.stringify(c3));
     // 마모 보정 단위 실수: 0.2 → 차단 + [0.02 로 바꾸기]
-    const wIn = pv.locator('#rightBody .wearbox input.numin'); await wIn.fill('0.2'); await wIn.press('Tab'); await sleep(400);
-    const w2 = await W(() => ({ ds: window.__PCAM_UI__.downloadState(), note: (document.querySelector('#rightBody .wearbox .note.error') || {}).textContent || '' }));
-    await pv.click('#rightBody .wearbox button:has-text("0.02 로 바꾸기")'); await sleep(400);
-    const w3 = await W(() => ({ wear: window.__PCAM_UI__.P.groups[1].spec.wear, ok: window.__PCAM_UI__.downloadState().ok }));
-    ok('[V1] 마모 보정 0.2(단위 실수)는 NC 차단 + [0.02 로 바꾸기] 한 번으로 고침', !w2.ds.ok && /0\.02/.test(w2.note) && w3.wear === 0.02 && w3.ok, JSON.stringify([w2, w3]));
+    // [V2] 세부 설정 창 안에서: 0.2 를 넣으면 빨간 줄 + [확인 — 적용] 막힘 (적용 안 됨) → [0.02 로 바꾸기] → 적용
+    await pv.click('#btnAdvOpen'); await sleep(400);
+    const wIn = pv.locator('#dlg2 .wearbox input.numin'); await wIn.fill('0.2'); await wIn.press('Tab'); await sleep(400);
+    const w2 = await W(() => ({ dis: document.querySelector('#btnAdvOk').getAttribute('aria-disabled'), note: (document.querySelector('#dlg2 .wearbox .note.error') || {}).textContent || '', err: !!document.querySelector('#dlg2 .note.error'), wear: window.__PCAM_UI__.P.groups[1].spec.wear }));
+    await pv.click('#btnAdvOk', { force: true }); await sleep(300);
+    const w2b = await W(() => window.__PCAM_UI__.P.groups[1].spec.wear);
+    await pv.click('#dlg2 .wearbox button:has-text("0.02 로 바꾸기")'); await sleep(400); await pv.click('#btnAdvOk'); await sleep(500);
+    const w3 = await W(() => ({ wear: window.__PCAM_UI__.P.groups[1].spec.wear, ok: window.__PCAM_UI__.downloadState().ok, open: document.querySelector('#dlg2').open }));
+    ok('[V1] 마모 보정 0.2(단위 실수)는 적용되지 않음(세부 설정 창의 빨간 줄·[확인] 막힘) + [0.02 로 바꾸기] 한 번으로 고침', w2.dis === 'true' && /0\.02/.test(w2.note) && w2.err && w2b === 0.02 && w3.wear === 0.02 && w3.ok && !w3.open, JSON.stringify([w2, w2b, w3]));
     // 치수 보정: 잰 값 입력 → 더 깎을 양
     await W(() => { const u = window.__PCAM_UI__; u.S.openSec = { fix: true }; u.renderAll(); }); await sleep(300);
     await pv.click('#btnFixOpen'); await sleep(400);
@@ -1662,6 +1667,72 @@ function serve() {
     ok('[V1] 화면 오류 없음', ev.length === 0, ev.slice(0, 5).join('|'));
     if (SHOT) await pv.screenshot({ path: path.join(SHOT, 'v1-fix.png') });
     await cv.close();
+  }
+
+  // ===================== [V2] 전문가 9인 검토 반영: 버그·사용성·시각 =====================
+  {
+    const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const q = await c2.newPage(); const ev = []; q.on('pageerror', e => ev.push(e.message)); q.on('console', m => { if (m.type() === 'error') ev.push(m.text()); }); q.on('dialog', d => d.accept());
+    await q.goto('file://' + HTML); await sleep(500); await nolock(q);
+    const W = (fn, a) => q.evaluate(fn, a);
+    await q.click('#btnProjects'); await sleep(250); await q.click('#btnSample'); await sleep(700);
+    // 목록 NC 순서 번호 + 정상 줄의 ✓ 는 안 보임
+    const t1 = await W(() => { const u = window.__PCAM_UI__, ord = [...document.querySelectorAll('#tree .titem[data-gid] .ord')].map(o => +o.textContent), first = new Map(); u.S.V.plan.steps.forEach(st => st.refs.forEach(rf => { if (!first.has(rf.gid)) first.set(rf.gid, first.size + 1); })); const want = [...document.querySelectorAll('#tree .titem[data-gid]')].map(r => first.get(r.dataset.gid)); const okIcon = document.querySelector('#tree .titem.s-ok .st'); return { ord, want, head: document.querySelector('#tree .sect-t').textContent, okHidden: !okIcon || okIcon.getBoundingClientRect().width <= 1 }; });
+    ok('[V2] 목록에 NC 순서 번호(실제 NC 순서와 같음), 머리글 "번호 순서로 NC", 정상 줄의 ✓ 는 숨김', t1.ord.length === 5 && JSON.stringify(t1.ord) === JSON.stringify(t1.want) && /번호 순서로 NC/.test(t1.head) && t1.okHidden, JSON.stringify(t1));
+    // 화면 바닥 Z = NC 의 Z (평면 0.5 뒤 포켓 깊이 6 → Z-6.5)
+    await q.click('#tree .titem:has-text("가운데 포켓")'); await sleep(300);
+    await W(() => { const u = window.__PCAM_UI__; u.S.openSec = { gen: true, dd: true }; u.renderAll(); }); await sleep(300);
+    const z1 = await W(() => { const u = window.__PCAM_UI__, g = u.P.groups.find(x => x.name === '가운데 포켓'), nz = Math.min(...u.S.nc.text.split('\n').filter(l => /^G0?1 .*Z-/.test(l)).map(l => +/Z(-?[\d.]+)/.exec(l)[1]).filter(z => z > -7)); return { lbl: u.S.gzLabel.get(g.id), rows: [...document.querySelectorAll('#rightBody .genrow.staged .gz')].map(x => x.textContent), dd: (document.querySelector('#rightBody details[data-sec="dd"] summary .v') || {}).textContent, nz }; });
+    ok('[V2] 바닥 Z 표시(2D 이름표·자동 구성 공정·깊이 단면도)가 실제 G코드 Z 와 같음 (Z-6.5, 예전엔 Z-6)', /Z-6\.5/.test(z1.lbl) && z1.rows.every(r => r === 'Z-6.5') && /Z-6\.5/.test(z1.dd) && z1.nz === -6.5, JSON.stringify(z1));
+    // 공정 단계 색·열
+    const g1 = await W(() => [...document.querySelectorAll('#rightBody .genrow.staged:not(.gh)')].map(r => ({ cls: r.className, num: getComputedStyle(r.querySelector('.num')).backgroundColor, cols: [...r.querySelectorAll('.gz,.gw,.gf')].map(x => Math.round(x.getBoundingClientRect().right)) })));
+    ok('[V2] 자동 구성된 공정: 황삭·정삭 번호 색이 다르고(공구 색 아님), 끝 Z·벽 남김·바닥 남김이 같은 열에 맞춰짐', g1.length === 3 && /st-rough/.test(g1[0].cls) && /st-fin/.test(g1[1].cls) && g1[0].num !== g1[1].num && g1.every(r => JSON.stringify(r.cols) === JSON.stringify(g1[0].cols)), JSON.stringify(g1));
+    // ⓘ 는 이름표 밖, 이름 글자를 누르면 칸에 포커스, 가장 긴 용어 설명
+    await W(() => { const u = window.__PCAM_UI__; u.S.openSec = { opt: true }; u.renderAll(); }); await sleep(300);
+    const lb = await W(() => { const f = [...document.querySelectorAll('#rightBody .fld')].find(x => /진입 방식/.test(x.textContent)); const lab = f && f.querySelector('label'), ctl = lab && lab.control; return { ok: !!ctl && ctl.tagName === 'SELECT', gi: f && f.querySelector('.gi') ? f.querySelector('.gi').getAttribute('aria-label') : '' }; });
+    ok('[V2] 입력칸 이름표가 칸과 연결(화면낭독기·이름 누르면 칸으로), ⓘ 는 따로 "<이름> 설명"', lb.ok && /진입 방식 설명/.test(lb.gi), JSON.stringify(lb));
+    // 세부 설정 작은 창: 취소하면 그대로, [자동|직접], [확인 — 적용]
+    await W(() => { const u = window.__PCAM_UI__; u.S.openSec = { adv: true }; u.renderAll(); }); await sleep(300);
+    const sd0 = await W(() => window.__PCAM_UI__.P.groups.find(x => x.name === '가운데 포켓').spec.stepdown);
+    await q.click('#btnAdvOpen'); await sleep(400);
+    await q.click('#dlg2 [data-mode="sd-d"]'); await sleep(300);
+    const a1 = await W(() => ({ num: !!document.querySelector('#dlg2 .modenum input'), res: document.querySelector('#dlg2 .fixres b').textContent, spec: window.__PCAM_UI__.P.groups.find(x => x.name === '가운데 포켓').spec.stepdown }));
+    await q.click('#dlg2 button:has-text("취소")'); await sleep(300);
+    const a2 = await W(() => window.__PCAM_UI__.P.groups.find(x => x.name === '가운데 포켓').spec.stepdown);
+    await q.click('#btnAdvOpen'); await sleep(400);
+    const auto = await W(() => (document.querySelector('#dlg2 .autov') || {}).textContent || '');
+    await q.click('#dlg2 [data-mode="sd-d"]'); await sleep(300); const mi = q.locator('#dlg2 .modenum input'); await mi.fill('2'); await mi.press('Tab'); await sleep(300);
+    await q.click('#btnAdvOk'); await sleep(500);
+    const a3 = await W(() => { const u = window.__PCAM_UI__, g = u.P.groups.find(x => x.name === '가운데 포켓'); return { sd: g.spec.stepdown, rough: (g.ops.find(o => o.type === 'pocketRough') || {}).stepdown, open: document.querySelector('#dlg2').open, undo: u.S.undo.length }; });
+    ok('[V2] 세부 설정 창: [직접]을 눌러도 [취소]면 그대로, "자동 — 지금 3mm씩" 표시, [확인 — 적용] 때 한 번에 반영', sd0 === 0 && a1.num && /바뀐 값 1개/.test(a1.res) && a1.spec === 0 && a2 === 0 && /자동 — 지금 \d/.test(auto) && a3.sd === 2 && a3.rough === 2 && !a3.open, JSON.stringify([sd0, a1, a2, auto, a3]));
+    await W(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups.find(x => x.name === '가운데 포켓').spec.stepdown = 0; }); }); await sleep(300);
+    // 오류 수가 상태줄·배지·빨간 띠·목록에서 같음
+    await W(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups.find(x => x.name === '가운데 포켓').spec.depth = 25; }); }); await sleep(500);
+    await q.click('#railCheck'); await sleep(400);
+    const e1 = await W(() => { const st = document.querySelector('#status').textContent, n = +(/오류 (\d+)건/.exec(st) || [])[1], bd = +document.querySelector('#chkBadge').textContent, ban = (document.querySelector('.banner.err') || {}).textContent || '', bn = +(/(\d+)건/.exec(ban) || [])[1]; const lst = document.querySelectorAll('#bottomBody .todo .lv-err, #rightBody .todo .lv-err, .chklist .err').length; return { n, bd, bn, ban: ban.slice(0, 60) }; });
+    ok('[V2] 오류 수가 상태줄·검증 배지·빨간 띠에서 같음 (예전 8·8·5)', e1.n > 0 && e1.n === e1.bd && (!e1.bn || e1.bn <= e1.n), JSON.stringify(e1));
+    const f1 = await W(() => { const u = window.__PCAM_UI__; u.S.sel = { kind: 'group', gid: u.P.groups.find(x => x.name === '가운데 포켓').id, hid: null }; u.S.openSec = {}; u.renderAll(); const adv = document.querySelector('#rightBody details[data-sec="adv"]'); return { forced: adv && adv.hasAttribute('data-forced'), errFlds: [...document.querySelectorAll('#rightBody .fld.ferr label')].map(l => l.textContent) }; });
+    ok('[V2] 깊이 오류는 [깊이] 칸에만 붙고 세부 설정 줄을 억지로 펼치지 않음 (예전: \'단 깊이\' 칸에도 붙어 펼쳐짐)', !f1.forced && f1.errFlds.length >= 1 && f1.errFlds.every(t => !/단 깊이/.test(t)), JSON.stringify(f1));
+    await W(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups.find(x => x.name === '가운데 포켓').spec.depth = 6; }); }); await sleep(400);
+    // 보정 가공 모드: 저장 단추 글자·상태줄 표시
+    await W(() => { const u = window.__PCAM_UI__, g = u.P.groups.find(x => x.name === '가운데 포켓'), C = window.PCAM, m = u.DB.machines.find(x => x.id === u.P.machineId); u.mutate(() => { g.spec.fixXp = 0.02; g.spec.fixRef = C.pocketFixRef(g, m, u.P.stock, u.P); u.P.settings.fixRun = true; }); }); await sleep(800);
+    const fm = await W(() => ({ btn: document.querySelector('#btnDownload').textContent, cls: document.querySelector('#btnDownload').className, pill: !!document.querySelector('#status .pill.fix'), app: document.querySelector('#app').classList.contains('fixmode') }));
+    ok('[V2] 보정 가공 모드는 저장 단추("보정 NC 저장"·주황 테두리)·상태줄에도 표시 (TEST 표시는 그대로)', /보정 NC 저장/.test(fm.btn) && /\bfix\b/.test(fm.cls) && /\btest\b/.test(fm.cls) && fm.pill && fm.app, JSON.stringify(fm));
+    await W(() => { const u = window.__PCAM_UI__, g = u.P.groups.find(x => x.name === '가운데 포켓'); u.mutate(() => { g.spec.fixXp = 0; g.spec.fixRef = ''; }); }); await sleep(600);
+    const fm2 = await W(() => { const u = window.__PCAM_UI__; return { ok: u.downloadState().ok, head: /CORRECTION RUN/.test(u.S.nc.text), btn: document.querySelector('#btnDownload').textContent, rough: /POCKET ROUGH/.test(u.S.nc.text) }; });
+    ok('[V2] 보정 가공 모드인데 보정값이 없으면 전체 프로그램 (예전: 보정 가공 머리줄 때문에 막힘)', fm2.ok && !fm2.head && fm2.rough && !/보정 NC/.test(fm2.btn), JSON.stringify(fm2));
+    await W(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.settings.fixRun = false; }); }); await sleep(300);
+    // 창 두 개: 다른 창이 저장하면 이 창은 저장하지 않고 빨간 띠
+    const q2 = await c2.newPage(); q2.on('dialog', d => d.accept()); await q2.goto('file://' + HTML); await sleep(500); await nolock(q2);
+    await q2.evaluate(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.name = '다른 창 작업'; }); }); await sleep(700);
+    const mt = await W(() => ({ bar: !!document.querySelector('#staleBar'), txt: (document.querySelector('#staleBar') || {}).textContent || '' }));
+    await W(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.name = '이 창 작업'; }); }); await sleep(700);
+    const saved = await q2.evaluate(() => { const d = JSON.parse(localStorage.getItem('pcam.db.v1') || localStorage.getItem(Object.keys(localStorage).find(k => /db/.test(k) && !/broken/.test(k))) || '{}'); return Object.values(d.projects || {}).map(p => p.name); });
+    ok('[V2] 창 두 개: 다른 창에서 저장하면 빨간 띠 "다른 창에서 저장했습니다" + 이 창의 변경은 덮어쓰지 않음', mt.bar && /다른 창에서 저장했습니다/.test(mt.txt) && saved.includes('다른 창 작업') && !saved.includes('이 창 작업'), JSON.stringify([mt, saved]));
+    await q2.close();
+    ok('[V2] 화면 오류 없음', ev.length === 0, ev.slice(0, 5).join('|'));
+    if (SHOT) await q.screenshot({ path: path.join(SHOT, 'v2.png') });
+    await c2.close();
   }
 
   await browser.close();
