@@ -1123,7 +1123,7 @@ function serve() {
     await px.click('#btnProjects'); await sleep(250); await px.click('#btnSample'); await sleep(600);
     // --- 모따기 따라가기
     const f0 = await X(() => { const u = window.__PCAM_UI__; return { ver: document.querySelector('#top').textContent, follow: u.P.groups[4].spec.follow === u.P.groups[1].id, auto: u.P.settings.autoOrder, air: u.P.settings.airFeed, ok: u.downloadState().ok }; });
-    ok('[V0.10] 예제: 모따기가 포켓을 따라가도록 연결돼 있고, 새 프로젝트는 순서 자동 정리 켬·빠른 이송 끔', /V0\.10/.test(f0.ver) && f0.follow && f0.auto === true && f0.air === false && f0.ok, JSON.stringify(f0));
+    ok('[V0.10] 예제: 모따기가 포켓을 따라가도록 연결돼 있고, 새 프로젝트는 순서 자동 정리 켬·빠른 이송 끔', /V0\.11/.test(f0.ver) && f0.follow && f0.auto === true && f0.air === false && f0.ok, JSON.stringify(f0));
     await X(() => { const u = window.__PCAM_UI__; u.S.sel = { kind: 'group', gid: u.P.groups[1].id, hid: null }; u.renderAll(); }); await px.click('#railProps'); await sleep(300);
     const wIn = px.locator('#rightBody .basic input[type=number]').first(); await wIn.fill('84'); await wIn.press('Tab'); await sleep(400);
     const f1 = await X(() => { const u = window.__PCAM_UI__, c = u.P.groups[4]; return { pw: u.P.groups[1].spec.w, cw: c.spec.w, opw: c.ops[0].w, ok: u.downloadState().ok, verr: u.S.nc.verify.errors.length, nc: /CHAMFER/.test(u.S.nc.text) }; });
