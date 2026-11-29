@@ -177,7 +177,7 @@
 
     /* ---------- 공구·경로 ---------- */
     // [V0.9] 공구 모양과 색: 날 부분은 종류별 색(눈에 띄게), 자루는 밝은 강철색, 홀더는 어두운 색
-    const TOOL3D = Object.assign({ center: 0x12b886, drill: 0x2f7df6, tap: 0x9b5cf6, endmill: 0xf59f00, facemill: 0xf2c200, chamfer: 0xe64980, reamer: 0x15aabf, boring: 0x7950f2, insert: 0xfff3bf, shank: 0xdfe5ec, holder: 0x343c47 }, (hooks && hooks.toolColors) || {});
+    const TOOL3D = Object.assign({ center: 0x12b886, drill: 0x3b82f6, tap: 0x9b6bff, endmill: 0xff8a1f, facemill: 0xffc60a, chamfer: 0xe64980, reamer: 0x74b816, boring: 0xd9480f, insert: 0x262c35, shank: 0xdfe5ec, holder: 0x323a45 }, (hooks && hooks.toolColors) || {});
     api.setToolColors = o => { Object.assign(TOOL3D, o || {}); if (toolGroup) { const no = toolGroup.userData.no; buildTool(tools.get(no) || null); if (toolGroup) toolGroup.userData.no = no; render(); } };
     function buildTool(t) {
       if (toolGroup) { scene.remove(toolGroup); toolGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); toolGroup = null; }
@@ -193,7 +193,7 @@
       let top = L; // 자루가 시작되는 높이
       if (t.type === 'facemill') {
         // 페이스 커터: 넓은 몸통(위로 갈수록 좁아짐) + 둘레의 인서트(날) + 가운데 아버
-        const bh = Math.max(8, Math.min(R * 0.55, 28)), n = Math.max(4, Math.min(10, Math.round(R / 5)));
+        const bh = Math.max(10, Math.min(R * 0.8, 32)), n = Math.max(4, Math.min(10, Math.round(R / 5)));
         add(cyl(R * 0.96, R * 0.96, bh * 0.55, 48), cut, bh * 0.275 + 0.6);
         add(cyl(R * 0.62, R * 0.96, bh * 0.45, 48), cut, bh * 0.55 + bh * 0.225 + 0.6);
         const ins = mat(TOOL3D.insert, 0.2, 0.45), iw = Math.max(2.2, R * 0.2), ih = Math.max(2.4, bh * 0.4);
@@ -229,7 +229,7 @@
         if (L > fl) add(cyl(R * 0.96, R * 0.96, L - fl, 24), shank, fl + (L - fl) / 2); top = L;
       }
       // 홀더: 공구 굵기에 맞추되 너무 커지지 않게 (페이스 커터는 아버 굵기 기준)
-      const hb = t.type === 'facemill' ? R * 0.34 : R, hr = Math.min(22, Math.max(hb * 1.6, 6)), hr2 = Math.min(30, Math.max(hb * 2.4, 10));
+      const fm = t.type === 'facemill', hb = fm ? R * 0.34 : R, hr = fm ? Math.max(6, R * 0.42) : Math.min(22, Math.max(hb * 1.6, 6)), hr2 = fm ? Math.max(8, R * 0.6) : Math.min(30, Math.max(hb * 2.4, 10)); // 페이스 커터는 홀더를 몸통보다 가늘게 (위에서 봐도 노란 몸통이 보이도록)
       add(cyl(hr2, hr, 18, 32), mat(TOOL3D.holder, 0.6, 0.4), top + 9, null);
       add(cyl(hr2 * 1.12, hr2 * 1.12, 3, 32), mat(TOOL3D.holder, 0.6, 0.4), top + 19.5, null);
       scene.add(toolGroup);

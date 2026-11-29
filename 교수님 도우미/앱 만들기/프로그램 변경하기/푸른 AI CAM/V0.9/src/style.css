@@ -969,3 +969,129 @@ dialog.narrow{width:min(420px,92vw)}
 .tline{position:relative}
 .simsel{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none}
 .simsel i{position:absolute;top:0;bottom:0;background:var(--surface);opacity:.72}
+
+/* ---- [V0.9] 공구 목록: 사용 중 먼저 · 번호 중복 / 예제 ---- */
+.toolsort{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 6px}
+.toolsort .seg{flex:none}
+.toolsort small{color:var(--text2)}
+.drow.tool.used{background:var(--tool-used-bg)}
+.drow.tool.used:hover{background:color-mix(in srgb,var(--tool-used-bg) 82%,var(--brand) 18%)}
+.drow.tool.used.sel{background:var(--brand-soft)}
+.drow.tool.dup{box-shadow:inset 0 0 0 1.5px var(--warn)}
+.tmark.dupno{background:var(--warn-soft);color:var(--warn)}
+.tmark.same{background:var(--surface2);color:var(--text2);font-weight:600}
+.dsect.toolsep{margin-top:12px}
+#toolDup{display:flex;gap:8px;align-items:flex-start}
+#toolDup svg{flex:none;width:18px;height:18px;margin-top:2px}
+.samplebox{margin:10px 0 2px}
+.samplebtn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px dashed var(--brand);background:var(--brand-soft);color:var(--text)}
+.samplebtn .tile{--k:var(--brand);--on:#fff}
+.samplebtn b{display:block;font-size:1rem}
+.samplebtn small{display:block;color:var(--text2);line-height:1.4}
+
+/* =====================================================================
+ * [V0.9] 색 다듬기 (색·글씨 전문가 값, WCAG 대비 확인) · 구역 바탕색 · 읽기 편한 글
+ *  - 상태색: 원색을 덜어 낸 차분한 색 (글자 대비 4.5:1 이상 유지)
+ *  - 속성 줄: 펼친 줄만 구역 바탕색 + 왼쪽 막대
+ *  - 글: 단어 단위 줄바꿈(keep-all), 넉넉한 줄 간격
+ * ===================================================================== */
+:root{
+  --brand:#0b6e79;--brand-strong:#085760;--brand-soft:#e0f5f6;
+  --ok:#247554;--ok-soft:#e1f9ec;--warn:#97570d;--warn-soft:#fef0dc;--err:#aa3239;--err-soft:#fee6e6;--info:#3364a3;--info-soft:#e9f2ff;
+  --sec-pos:#04686c;--sec-pos-bg:#ddf6f7;--sec-opt:#72477f;--sec-opt-bg:#f7eafc;--sec-dd:#506325;--sec-dd-bg:#ebf4dd;--sec-gen:#375998;--sec-gen-bg:#e1ecff;--sec-adv:#4e5c6b;--sec-adv-bg:#eceef0;
+  --nc-com:#505c69;--nc-pg:#121a24;--nc-n:#525960;--nc-gr:#9a4300;--nc-gl:#0a6d37;--nc-ga:#1f53b8;--nc-gc:#7725ab;--nc-gm:#434a6e;--nc-m:#a2215d;--nc-t:#005e66;--nc-sf:#70570f;--nc-ax:#3d4a5a;--nc-pa:#515f6e;--nc-num:#121a24;
+  --tn0:#e0728f;--tn0-bg:#fee6e7;--tn0-s:#fed1d3;--tn1:#4f8fe6;--tn1-bg:#deedfe;--tn1-s:#c4e0fe;--tn2:#c79a1a;--tn2-bg:#fbf1ca;--tn2-s:#f4e29e;--tn3:#22a5a3;--tn3-bg:#cff6f5;--tn3-s:#a9edec;--tn4:#9a6fe0;--tn4-bg:#f2e5fe;--tn4-s:#e8d1ff;--tn5:#4fae52;--tn5-bg:#ddf7dc;--tn5-s:#c1eec1;
+  --tool-used-bg:#e0f5f6;--tool-used:#0b6e79;
+}
+:root[data-theme="dark"]{
+  --brand:#2bb3bf;--brand-strong:#57d0da;--brand-soft:#0d3739;
+  --ok:#7bd3a9;--ok-soft:#183427;--warn:#ebbb74;--warn-soft:#3d2d14;--err:#f6908d;--err-soft:#442323;--info:#91baf1;--info-soft:#1e2f44;
+  --sec-pos:#77cfd3;--sec-pos-bg:#142c2d;--sec-opt:#d9a9e8;--sec-opt-bg:#2e2331;--sec-dd:#b1c887;--sec-dd-bg:#232b13;--sec-gen:#9bbeff;--sec-gen-bg:#1d283b;--sec-adv:#b0c0d1;--sec-adv-bg:#26282a;
+  --nc-com:#a3b3c4;--nc-pg:#e8edf2;--nc-n:#a4acb4;--nc-gr:#ffa15c;--nc-gl:#77de96;--nc-ga:#7dbdfe;--nc-gc:#d39dfa;--nc-gm:#b3abd1;--nc-m:#fa93b7;--nc-t:#6bd8de;--nc-sf:#cfcb8a;--nc-ax:#c3ccd6;--nc-pa:#a3b3c4;--nc-num:#e8edf2;
+  --tn0:#e58fa5;--tn0-bg:#392325;--tn0-s:#542b2f;--tn1:#7fb0f5;--tn1-bg:#1d2b3a;--tn1-s:#1f3b57;--tn2:#d9b64c;--tn2-bg:#2f2a16;--tn2-s:#43390f;--tn3:#4fc9c7;--tn3-bg:#132f2f;--tn3-s:#024242;--tn4:#b79bf0;--tn4-bg:#2f2637;--tn4-s:#423051;--tn5:#79c97b;--tn5-bg:#1f2f20;--tn5-s:#244125;
+  --tool-used-bg:#0d3739;--tool-used:#2bb3bf;
+}
+.tn0{--tns:var(--tn0-s)}.tn1{--tns:var(--tn1-s)}.tn2{--tns:var(--tn2-s)}.tn3{--tns:var(--tn3-s)}.tn4{--tns:var(--tn4-s)}.tn5{--tns:var(--tn5-s)}
+
+/* 글: 단어 단위 줄바꿈 + 줄 간격 */
+body{word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
+#rightBody,#dlg .dbody,dialog .dbody,#bottomBody{line-height:1.5}
+.fld .fmsg,.fld>small,.accb small,.dnote,.opinfo{line-height:1.6}
+.dnote{line-height:1.65}
+.accb>small,.accb .col>small{display:block;margin-top:6px}
+
+/* 안내 상자: 흰 바탕 + 왼쪽 색 막대, 본문은 본문 색 (제목·강조만 색) */
+.note{margin:10px 0 0;padding:10px 12px 10px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--nc,var(--line2));color:var(--text);font-size:.9rem;line-height:1.65}
+.note.info{--nc:var(--info);background:var(--surface);color:var(--text)}.note.warn{--nc:var(--warn);background:var(--surface);color:var(--text)}.note.error{--nc:var(--err);background:var(--err-soft);color:var(--text)}
+.note>b:first-child{color:var(--nc);font-weight:700}
+.note b{font-weight:650;color:var(--nc)}
+.note ul{margin:6px 0;padding-left:1.15em}.note li+li{margin-top:8px}
+.note small{display:block;margin-top:8px;color:var(--text2);font-size:.87rem;line-height:1.6}
+.note.refnote>b:first-child{display:inline-block;font-size:.95rem;margin-bottom:2px}
+.refnote .rsub{color:var(--text2);font-size:.87rem}
+.refnote .reflist{margin:8px 0 4px;padding-left:1.1em}
+.refnote .rn{display:block;font-weight:650;color:var(--text)}
+.refnote .rv{display:block;color:var(--text2);font-variant-numeric:tabular-nums}
+.refnote .rv>span{white-space:nowrap}
+.refnote .rv b{color:var(--nc)}
+
+/* 속성 줄: 펼친 줄만 구역 바탕색 */
+details.acc{--sec:var(--text2);--sec-bg:transparent}
+details.acc.sec-pos{--sec:var(--sec-pos);--sec-bg:var(--sec-pos-bg)}
+details.acc.sec-opt{--sec:var(--sec-opt);--sec-bg:var(--sec-opt-bg)}
+details.acc.sec-dd{--sec:var(--sec-dd);--sec-bg:var(--sec-dd-bg)}
+details.acc.sec-gen{--sec:var(--sec-gen);--sec-bg:var(--sec-gen-bg)}
+details.acc.sec-adv{--sec:var(--sec-adv);--sec-bg:var(--sec-adv-bg)}
+details.acc[class*="sec-"][open]{background:var(--sec-bg);box-shadow:inset 4px 0 0 var(--sec);border-radius:0 8px 8px 0}
+details.acc[class*="sec-"][open]>summary{padding-left:12px}
+details.acc[class*="sec-"][open]>summary .t{color:var(--sec)}
+details.acc[class*="sec-"][open]>summary::before{border-color:var(--sec)}
+details.acc[class*="sec-"][open]>summary:hover{background:transparent}
+details.acc[class*="sec-"][open] .accb{padding:2px 12px 14px 14px}
+details.acc[class*="sec-"]:not([open])>summary .t::before{content:"";display:inline-block;width:8px;height:8px;border-radius:3px;background:var(--sec);margin-right:8px;vertical-align:1px;opacity:.85}
+details.acc[class*="sec-"][open] .genrow{border-bottom-color:color-mix(in srgb,var(--sec) 22%,transparent)}
+details.acc[class*="sec-"][open] input,details.acc[class*="sec-"][open] select{background-color:var(--surface)}
+
+/* 상태 알림 줄: 부드러운 바탕 + 왼쪽 막대 */
+.banner{border-left-width:4px!important;border-radius:10px;padding:10px 12px;line-height:1.5}
+
+/* G코드: 공구 교환 줄 강조 + 보조 글자 색 */
+.ncview .pa{color:var(--nc-pa)}
+.ncview .ax{font-weight:700}
+.ncview .cm{font-style:italic}
+.ncview .cop{font-style:normal}
+.ncview .tt{text-decoration:underline;text-underline-offset:2px}
+.ncview .ct{color:var(--warn);background:var(--warn-soft);border-radius:4px;font-style:normal}
+.ncl.tc{background:var(--tns);font-weight:700}
+.ncl .tcl{margin-left:auto;padding-left:16px;font:600 12px/1.9 var(--font);color:var(--text2);font-style:normal;user-select:none;-webkit-user-select:none}
+.ncs[class*=" tn"]>.ncl>i{color:var(--text2)}
+
+/* 도움말·용어집·안전 수칙: 읽기 편하게 */
+.gloss1{margin:8px 2px}
+.gloss1 dt{margin-top:14px;font-weight:700;color:var(--brand-strong)}
+.gloss1 dt:first-child{margin-top:4px}
+.gloss1:not(.keys) dt::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--brand);margin-right:8px;vertical-align:3px}
+.gloss1 dd{margin:4px 0 0 14px;color:var(--text);line-height:1.7}
+.gloss1.keys{gap:10px 14px;align-items:baseline}
+.gloss1.keys dt{color:var(--text);font:600 .87rem var(--mono);background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:2px 8px;white-space:nowrap}
+.gloss1.keys dd{margin:0;line-height:1.5}
+.howto2 summary{min-height:48px}
+.howto2 p{margin:0 0 14px 34px;color:var(--text);line-height:1.7}
+.safety{margin:8px 0 14px;padding:10px 12px 10px 30px;line-height:1.7;background:var(--warn-soft);border-radius:10px;border-left:4px solid var(--warn)}
+.safety li+li{margin-top:8px}
+.safety b{font-weight:700}
+.em-err{color:var(--err)}.em-warn{color:var(--warn)}
+
+/* 작업지시서: 단어 단위 줄바꿈 */
+.sheet{word-break:keep-all;overflow-wrap:anywhere;line-height:1.55}
+.sheet td,.sheet th{word-break:keep-all;overflow-wrap:anywhere}
+.sumlist dd{word-break:keep-all;overflow-wrap:anywhere;line-height:1.5}
+
+/* 검증 목록: 줄 간격 */
+.todo ul{line-height:1.55}
+.todo li{margin:6px 0;padding:5px 8px}
+th{overflow-wrap:normal}
+.seg button,.chip,button.sm{overflow-wrap:normal}
+.toolsort .seg button{white-space:nowrap}
+.tmark.used{background:var(--tool-used);color:var(--on)}
+.drow.tool.used .tno{color:var(--brand-strong)}
