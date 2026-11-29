@@ -278,7 +278,7 @@ test('새 설정 기본값: 새 프로젝트는 순서 자동 정리 켬·빠른
   const n = C.normalizeProject(old);
   assert.deepEqual([n.settings.autoOrder, n.settings.airFeed, n.settings.airPct], [false, false, 300]);
   assert.equal(C.normalizeProject(Object.assign(old, { settings: Object.assign(old.settings, { airPct: 9999 }) })).settings.airPct, 500);
-  assert.equal(C.VERSION, 'V0.10');
+  assert.equal(C.VERSION, 'V0.11');
 });
 
 /* ---------------- 독립 검증(검증자 C) 지적 재현 시험 ---------------- */
