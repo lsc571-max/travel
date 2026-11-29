@@ -55,6 +55,13 @@
     x.lineTo(a + r, b + h); x.arcTo(a, b + h, a, b + h - r, r); x.lineTo(a, b + r); x.arcTo(a, b, a + r, b, r); x.closePath();
   }
   const uf = v => String(C.fmt(v)).replace(/\.$/, ''); // 화면 표시용 (NC 끝 소수점 제거)
+  // [V2] 빗금은 화면에 보이는 부분만 (아주 큰 소재·클램프에서 선을 수백만 개 그려 화면이 멈추던 것)
+  function hatch(x, a0, b0, a1, b1, gap, W, H) {
+    const l = Math.max(a0, -20), r = Math.min(a1, W + 20), t = Math.max(b0, -20), b = Math.min(b1, H + 20);
+    if (!(r > l && b > t)) return;
+    const off = ((l - a0) % gap + gap) % gap;
+    for (let k = -(b - t) - off; k < r - l; k += gap) { x.beginPath(); x.moveTo(l + k, b); x.lineTo(l + k + (b - t), t); x.stroke(); }
+  }
   function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
   const LBL = [];
   function drawView() {
@@ -89,7 +96,7 @@
       const [p0, q0] = w2s(Math.min(cl.x, cl.x + cl.w), Math.max(cl.y, cl.y + cl.h)), [p1, q1] = w2s(Math.max(cl.x, cl.x + cl.w), Math.min(cl.y, cl.y + cl.h));
       x.save(); x.fillStyle = 'rgba(230,120,20,.18)'; x.fillRect(p0, q0, p1 - p0, q1 - q0); x.strokeStyle = cssVar('--cv-clamp'); x.lineWidth = 1.5; x.setLineDash([5, 3]); x.strokeRect(p0, q0, p1 - p0, q1 - q0);
       x.beginPath(); x.rect(p0, q0, p1 - p0, q1 - q0); x.clip(); x.setLineDash([]); x.strokeStyle = 'rgba(217,115,26,.45)';
-      for (let k = -Math.abs(q1 - q0); k < Math.abs(p1 - p0); k += 8) { x.beginPath(); x.moveTo(p0 + k, q1); x.lineTo(p0 + k + (q1 - q0), q0); x.stroke(); }
+      hatch(x, Math.min(p0, p1), Math.min(q0, q1), Math.max(p0, p1), Math.max(q0, q1), 8, w, h);
       x.restore(); x.fillStyle = cssVar('--cv-clamp'); x.fillText('클램프' + (i + 1) + ' H' + cl.height, p0 + 2, q0 - 3);
     });
     // 원점 축
@@ -127,7 +134,7 @@
       if (ext.face) { // 평면: 소재 전체에 빗금
         const sr = C.stockRect(P.stock), [f0, g0] = w2s(sr.x0, sr.y1), [f1, g1] = w2s(sr.x1, sr.y0);
         x.save(); x.beginPath(); x.rect(f0, g0, f1 - f0, g1 - g0); x.clip(); x.strokeStyle = g.color + '55'; x.lineWidth = 1;
-        for (let k = -(g1 - g0); k < f1 - f0; k += 10) { x.beginPath(); x.moveTo(f0 + k, g1); x.lineTo(f0 + k + (g1 - g0), g0); x.stroke(); }
+        hatch(x, f0, g0, f1, g1, 10, w, h);
         x.restore(); x.font = '600 12px ' + cssVar('--font'); { const ft = '평면 ' + (lbl || ''), fw = x.measureText(ft).width; x.fillStyle = cssVar('--surface'); x.globalAlpha = 0.85; x.fillRect(f0 + 3, g1 - 21, fw + 6, 16); x.globalAlpha = 1; x.fillStyle = cssVar('--text'); x.fillText(ft, f0 + 6, g1 - 8); } // [V2] 그룹색 글자(대비 3.1) → 받침 + 본문색
         return;
       }

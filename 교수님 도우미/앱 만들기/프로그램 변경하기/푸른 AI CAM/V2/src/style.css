@@ -1372,3 +1372,10 @@ label.chk.miss{outline:2px solid var(--err);outline-offset:2px;border-radius:6px
 /* 어두운 화면: 가공 타일의 파스텔 꽉 찬 색이 [다음 할 일]보다 튀던 것 → 고른 줄·속성 머리만 꽉 찬 색 */
 :root[data-theme="dark"] .titem:not(.sel) .tile:not(.sm){background:color-mix(in srgb,var(--k) 26%,var(--surface));color:var(--k);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k) 45%,transparent)}
 .advcard.err{border-color:var(--err)}
+/* [V2 검증] 가운데 창: 머리·아랫단을 늘 보이게 하고 본문만 스크롤 (휴대폰에서 아랫단 단추가 창 밖으로 19px 잘리던 것) */
+dialog:not(.docked):not(.lockdlg)>div{display:flex;flex-direction:column;max-height:90vh;min-height:0}
+dialog:not(.docked):not(.lockdlg) .dbody{flex:1 1 auto;min-height:0;max-height:none}
+dialog:not(.docked):not(.lockdlg) .dfoot{flex-wrap:wrap}
+/* [V2 검증] 다른 창 경고 띠: 어두운 화면에서도 흰 글자가 읽히게 (예전 대비 2.3) */
+#staleBar{background:#aa3239}
+#staleBar button{color:#aa3239}

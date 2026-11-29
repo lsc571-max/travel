@@ -115,9 +115,9 @@
   function glossFind(label) { const t = String(label).replace(/<[^>]*>/g, ''); return GLOSS.filter(g => t.includes(g[0])).sort((a, b) => b[0].length - a[0].length)[0] || null; } // [V2] 가장 긴 낱말 (예: '측벽 정삭 단 깊이' 에 '측벽' 설명이 뜨던 것)
   // 지금 그리는 가공의 오류·경고를 관련 입력칸에 연결 (칸 이름의 핵심 낱말로)
   let FLD = null, FID = 0;
-  const FKEYS = [['단 깊이', /단 깊이|나눠 내려/], ['깊이', /깊이|두께/], ['가로', /가로|크기|폭|소재 범위|벗어/], ['세로', /세로|크기|폭|소재 범위|벗어/], ['지름', /지름|직경|Ø/], ['코너 R', /코너 R/], ['공구', /공구|엔드밀|드릴|리머|보링 바|탭 M/], ['측벽', /측벽 여유|측벽/], ['바닥', /바닥 여유/], ['경로 간격', /경로 간격/], ['절입', /절입/], ['관통 여유', /관통 여유|하부 여유/], ['모따기 폭', /모따기/], ['구배', /구배/], ['계단', /계단/], ['입구 R', /입구 R/], ['바닥 R', /바닥 R/], ['진입', /진입|선가공|램프|헬리컬/], ['날 빼기', /G76|Q/]];
+  const FKEYS = [['단 깊이', /단 깊이|나눠 내려/], ['마모', /마모 보정/], ['깊이', /깊이|두께/], ['가로', /가로|크기|폭|소재 범위|벗어/], ['세로', /세로|크기|폭|소재 범위|벗어/], ['지름', /지름|직경|Ø/], ['코너 R', /코너 R/], ['공구', /공구|엔드밀|드릴|리머|보링 바|탭 M/], ['측벽', /측벽 여유|측벽/], ['바닥', /바닥 여유/], ['경로 간격', /경로 간격/], ['절입', /절입/], ['관통 여유', /관통 여유|하부 여유/], ['모따기 폭', /모따기/], ['구배', /구배/], ['계단', /계단/], ['입구 R', /입구 R/], ['바닥 R', /바닥 R/], ['진입', /진입|선가공|램프|헬리컬/], ['날 빼기', /G76|Q/]];
   const FSPEC = ['경로 간격', '절입', '관통 여유', '측벽', '바닥', '구배', '계단', '입구 R', '바닥 R', '코너 R', '모따기 폭', '날 빼기', '진입'];
-  const bestKey = msg => { if (/클램프/.test(msg)) return null; const ks = FKEYS.filter(x => x[1].test(msg)); return ((ks.find(x => FSPEC.includes(x[0])) || ks[0]) || [null])[0]; }; // 클램프 충돌은 어느 칸의 문제가 아니므로 칸에 붙이지 않고 기본 치수 아래에 표시
+  const bestKey = msg0 => { const msg = String(msg0).replace(/^\[[^\]]*\]\s*/, '').replace(/^공정 \d+ \([^)]*\):\s*/, ''); if (/클램프/.test(msg)) return null; const ks = FKEYS.filter(x => x[1].test(msg)); return ((ks.find(x => FSPEC.includes(x[0])) || ks[0]) || [null])[0]; }; // 클램프 충돌은 어느 칸의 문제가 아니므로 칸에 붙이지 않고 기본 치수 아래에 표시 // [V2 검증] 앞의 '(포켓 측벽 정삭)' 같은 공정 이름으로 칸을 고르지 않게
   function fieldIssue(label) {
     if (!FLD || !FLD.list.length) return null;
     if (FLD.off) return null; // [V0.7] 접혀 있는 [공정 상세 편집] 안쪽 칸은 오류를 가져가지 않음 (가져가면 화면에 안 보이게 됨)
@@ -234,7 +234,16 @@
     if (e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key) || !inLock) { if (!(inLock && (e.ctrlKey || e.metaKey) && /^[acvx]$/i.test(e.key))) e.preventDefault(); } // 잠금 창 안의 글자 입력·Tab·Enter·붙여넣기만 허용
   }, true);
   // change 처리는 포커스 이동(Tab) 이후 실행하여 다음 입력칸 포커스를 유지
-  document.addEventListener('change', e => { const el = e.target, k = el && el.dataset && el.dataset.k; if (k && binds.has(k)) { const fn = binds.get(k); setTimeout(() => fn(el), 0); } });
+  // [V2] 칸에 값을 친 직후 단추를 누르면, 칸의 change 처리(다음 틱)보다 단추가 먼저 실행돼 값이 사라지던 문제 → 단추가 flushChange() 로 먼저 반영
+  let pendingChg = null;
+  document.addEventListener('change', e => { const el = e.target, k = el && el.dataset && el.dataset.k; if (k && binds.has(k)) { const fn = binds.get(k), job = () => { if (job.done) return; job.done = true; if (pendingChg === job) pendingChg = null; fn(el); }; pendingChg = job; setTimeout(job, 0); } });
+  // [V2 검증] 창 안 단추를 누르는 동안(누름~뗌)에는 창을 다시 그리지 않음 — 다시 그리면 단추가 바뀌어 클릭이 사라졌음
+  let ptrDown = false; const ptrQ = [];
+  document.addEventListener('pointerdown', e => { if (e.target && e.target.closest && e.target.closest('dialog')) ptrDown = true; }, true);
+  const ptrRelease = () => { if (!ptrDown) return; ptrDown = false; setTimeout(() => { ptrQ.splice(0).forEach(f => f()); }, 0); };
+  document.addEventListener('pointerup', ptrRelease, true); document.addEventListener('pointercancel', ptrRelease, true);
+  const afterPress = f => { if (ptrDown) { if (!ptrQ.includes(f)) ptrQ.push(f); return true; } return false; };
+  function flushChange() { const ae = document.activeElement; if (ae && ae.dataset && ae.dataset.k && binds.has(ae.dataset.k) && /^(INPUT|SELECT)$/.test(ae.tagName) && ae.type !== 'checkbox' && ae.value !== (ae.tagName === 'INPUT' ? ae.defaultValue : ae.dataset.v0)) { ae.dispatchEvent(new Event('change', { bubbles: true })); } const j = pendingChg; if (j) j(); }
   document.addEventListener('click', e => { const sm = e.target.closest && e.target.closest('summary'), d = sm && sm.parentElement; if (!d || !d.dataset || !d.dataset.sec) return; if (d.dataset.forced) { e.preventDefault(); return; } S.openSec[d.dataset.sec] = !d.open; delete S.keepOpen[d.dataset.sec]; }, true); // [V0.7] 사람이 누른 것만 기억 (처음부터 펼친 줄·오류로 펼친 줄은 기억하지 않음)
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-a]'); if (b && acts.has(b.dataset.a) && !b.disabled) { e.preventDefault(); acts.get(b.dataset.a)(e, b); } });
   // [V0.7] ⋯ 펼침 메뉴는 바깥을 누르면 닫힘
@@ -280,7 +289,8 @@
   // [V2] 화면에 보이는 공구 끝 Z = 실제 NC 의 Z (깊이 기준 '자동'이면 먼저 깎은 바닥만큼 더 내려감). 예전엔 이름표·단면도는 입력 깊이 그대로(Z-6), G코드는 Z-6.5 로 서로 달랐음
   function planZ(gid, op, d) {
     let z = null;
-    if (S.V && S.V.plan) S.V.plan.steps.forEach(st => { if (st.refs.some(rf => rf.gid === gid && rf.opId === op.id) && C.isNum(st.z) && (z === null || st.z < z)) z = st.z; });
+    const pl = S.zPlan || (S.V && S.V.plan);
+    if (pl) pl.steps.forEach(st => { if (st.refs.some(rf => rf.gid === gid && rf.opId === op.id) && C.isNum(st.z) && (z === null || st.z < z)) z = st.z; });
     return z !== null ? z : d ? d.z : null;
   }
   const withPlanZ = (gid, op, d) => { const z = d ? planZ(gid, op, d) : null; return d && z !== d.z ? Object.assign({}, d, { z }) : d; };
@@ -297,13 +307,15 @@
       const vb = gb.text ? C.verifyNC(gb.text, Object.assign({ stock: P.stock, machine: m, clamps: P.clamps, settings: fp.base.settings, pockets: C.pocketRegions(fp.base, m, Vb.plan), expected: gb.hits, expectedCuts: gb.cuts || [] })) : null;
       S.fixBase = { carry: vb ? vb.carry : null, motions: vb ? vb.motions : [], n: fp.n, ok: !!(vb && !vb.errors.length && !Vb.issues.some(i => i.level === 'error')), why: !gb.text ? (gb.blocked || '원래 치수 프로그램을 만들 수 없음') : vb.errors.length ? '원래 치수 NC 검증 오류 ' + vb.errors.length + '건' : Vb.issues.filter(i => i.level === 'error').length ? '원래 치수 입력 오류 ' + Vb.issues.filter(i => i.level === 'error').length + '건' : '' };
       S.V = C.validateProject(fp.run, m);
+      // [V2] 화면 Z 는 보정을 반영한 전체 프로그램 기준 (보정 NC 의 Z 와 같고, 이미 깎은 다른 가공도 원래 NC 의 Z) — 보정 실행 계획은 공정 id 가 새로 생겨 맞출 수 없음
+      S.zPlan = C.buildPlan(Object.assign({}, P, { settings: Object.assign({}, P.settings, { fixRun: false }) }), m);
       if (!S.fixBase.ok) S.V.issues.unshift({ level: 'error', cat: 11, msg: '보정 가공 모드: 원래 치수 프로그램에 문제가 있어(' + S.fixBase.why + ') 이어받을 상태를 만들 수 없습니다. [보정 가공 모드 끄기]로 전체 프로그램을 먼저 확인하세요.', ref: null });
       g = C.generateNC(fp.run, m, S.V.plan, { date });
       if (!S.fixBase.ok) g = Object.assign({}, g, { text: '', blocked: '보정 가공: 원래 치수 프로그램 오류' });
     } else {
       // [V2] 보정 가공 모드를 켰지만 보정값이 하나도 없으면 전체 프로그램 (예전: 보정 가공 머리줄이 붙어 막히고 엉뚱한 '공정 목록 불일치' 오류)
       const P0 = P.settings.fixRun ? Object.assign({}, P, { settings: Object.assign({}, P.settings, { fixRun: false }) }) : P;
-      S.V = C.validateProject(P0, m); if (P0 === P) S.V.planOf = P;
+      S.V = C.validateProject(P0, m); if (P0 === P) S.V.planOf = P; S.zPlan = null;
       g = C.generateNC(P0, m, S.V.plan, { date });
     }
     S.nc.text = g.text; S.nc.hits = g.hits; S.nc.cuts = g.cuts || []; S.nc.blocked = g.blocked || ''; S.nc.hash = g.hash || ''; S.nc.air = g.air || null;
@@ -369,11 +381,12 @@
 
   /* ---------------- 전체 렌더 ---------------- */
   // [V2] 다시 그린 뒤 단추 포커스도 되살림 (키보드 사용자가 칩·그림 단추를 누를 때마다 처음부터 Tab 하던 것). 위치 번호(data-a)는 구조가 바뀌면 엉뚱한 곳이라 쓰지 않음
-  const FOCUS_ATTRS = ['data-stg', 'data-forder', 'data-corner', 'data-wear', 'data-crk', 'data-meas', 'data-fix', 'data-split', 'data-fixmode', 'data-gid', 'data-node', 'data-tab', 'data-m'];
+  const FOCUS_ATTRS = ['data-mode', 'data-stg', 'data-forder', 'data-corner', 'data-wear', 'data-crk', 'data-meas', 'data-fix', 'data-split', 'data-fixmode', 'data-gid', 'data-node', 'data-tab', 'data-m'];
   function focusSel(el) {
     if (!el || el === document.body || !el.getAttribute) return null;
     if (el.id && !/^fl\d+$/.test(el.id)) return '#' + CSS.escape(el.id);
     for (const a of FOCUS_ATTRS) { const v = el.getAttribute(a); if (v !== null) return '[' + a + '="' + CSS.escape(v) + '"]'; }
+    if (el.dataset && el.dataset.k) return '[data-k="' + CSS.escape(el.dataset.k) + '"]'; // 칸 번호는 같은 화면 구조면 다시 그려도 같음
     return null;
   }
   function restoreFocus(sel) { if (!sel || (document.activeElement && document.activeElement !== document.body)) return; const el = document.querySelector(sel); if (el && el.offsetParent !== null) el.focus({ preventScroll: true }); }
@@ -1075,17 +1088,17 @@
     const corner = sp.corner === 'drill' ? '드릴로 모서리 구멍' : sp.corner === 'mill' ? (sp.cornerHow === 'helix' ? '엔드밀로 돌며 파기' : '엔드밀로 찍어 파기') : '둥글게 둠';
     lines.push('<b>모서리</b> ' + corner + (sp.wear > 0 ? ' · 벽 아래 +' + sp.wear : '') + (sp.draft > 0 || sp.topR > 0 || sp.floorR > 0 ? ' · 구배 ' + sp.draft + '° R' + sp.topR + '/' + sp.floorR : ''));
     // 세부 설정 칸의 오류: 카드에 빨간 줄 (줄이 저절로 펼쳐지고 ! 표시) — 칸 자체는 창 안에 있음
-    const ADVF = ['경로 간격', '절입', '측벽', '바닥', '구배', '계단', '입구 R', '바닥 R', '단 깊이'];
+    const ADVF = ['경로 간격', '절입', '측벽', '바닥', '구배', '계단', '입구 R', '바닥 R', '단 깊이', '마모'];
     const core = m => m.replace(/^\[[^\]]*\]\s*/, '').replace(/^(공정 \d+ \([^)]*\)|[^:]{0,40}):\s*/, ''); // 앞의 '[가공] 공정 3 (포켓 측벽 정삭):' 은 빼고 판정 (깊이 오류가 '측벽' 으로 잡히던 것)
     const aerr = FLD && FLD.list ? FLD.list.filter(i => i.level === 'error' && ADVF.includes(bestKey(core(i.msg)))) : [];
-    return '<div class="advcard' + (aerr.length ? ' err' : '') + '">' + lines.map(l => '<div>' + l + '</div>').join('') + (aerr.length ? '<div class="note error">✖ 세부 설정 값에 오류가 있습니다: ' + esc(aerr[0].msg.replace(/^\[[^\]]*\]\s*(공정 \d+ \([^)]*\)|[^:]{0,40}):\s*/, '')) + '</div>' : '') + '<div class="row">' + u.btn(ico('i-r-props') + '세부 설정 바꾸기…', () => openAdvDlg(g), 'primary sm', 'id="btnAdvOpen"') + '</div></div>';
+    return '<div class="advcard' + (aerr.length || sp.wear > C.WEAR_MAX + 1e-9 ? ' err' : '') + '">' + lines.map(l => '<div>' + l + '</div>').join('') + (aerr.length || sp.wear > C.WEAR_MAX + 1e-9 ? '<div class="note error">✖ 세부 설정 값에 오류가 있습니다: ' + esc(aerr.length ? core(aerr[0].msg) : '벽 아래쪽 더 깎기 ' + sp.wear + 'mm 는 너무 큽니다 (0~' + C.WEAR_MAX + 'mm).') + (sp.wear > C.WEAR_MAX + 1e-9 ? ' ' + u.btn('0.02 로 바꾸기', () => mutate(() => { sp.wear = 0.02; }), 'sm') : '') + '</div>' : '') + '<div class="row">' + u.btn(ico('i-r-props') + '세부 설정 바꾸기…', () => openAdvDlg(g), 'primary sm', 'id="btnAdvOpen"') + '</div></div>';
   }
   // [V2] 세부 설정 창: 복사본을 고치고 [확인 — 적용] 때 한 번에 (되돌리기 한 번에 취소). 적용 전에 결과(공정 수·예상 오류)를 미리 보여 줌
   const ADV_KEYS = ['stepover', 'stepdown', 'allowWall', 'allowFloor', 'semiStep', 'semiWall', 'semiFloor', 'wallStep', 'corner', 'cornerHow', 'cornerExtra', 'relief', 'wear', 'draft', 'topR', 'floorR', 'profStep'];
   function openAdvDlg(g, again) {
     if (!g || !g.spec) return;
     if (!S.advD || S.advD.gid !== g.id) S.advD = { gid: g.id, sp: C.clone(g.spec) };
-    const D = S.advD, m = machine(), re = () => { const f = focusSel(document.activeElement); openAdvDlg(g, true); restoreFocus(f); };
+    const D = S.advD, m = machine(), re = () => { if (S.advD !== D || !$('#dlg2').open || afterPress(re)) return; const f = focusSel(document.activeElement); openAdvDlg(g, true); restoreFocus(f); }; // 닫힌 뒤 늦게 온 변경으로 다시 열리지 않게
     const set = fn => v => { fn(v); re(); }, mut = fn => { fn(); re(); };
     let res = null, errs = [];
     const build = u => {
@@ -1093,7 +1106,11 @@
       try {
         res = C.planPocketSpec(D.sp, m, P.stock);
         const A = pocketAdv(u, D.sp, set, mut, res);
-        errs = (res.notes || []).filter(n => n.level === 'error').map(n => n.msg);
+        // [V2 검증] 창 안에서도 실제 입력 검사로 미리 확인 (예전엔 간편 입력 안내만 봐서 경로 간격 500 같은 값도 [적용]이 됐음 — NC 는 적용 뒤 막혔음)
+        const pc = C.clone(P), pg = pc.groups.find(x => x.id === g.id); pg.spec = C.clone(D.sp); C.applyHoleSpec(pg, m, pc.stock);
+        const now = new Set(S.V.issues.filter(i => i.level === 'error').map(i => i.msg));
+        const mErr = C.validateProject(pc, m).issues.filter(i => i.level === 'error' && i.ref && i.ref.gid === g.id && !now.has(i.msg)).map(i => i.msg.replace(/^\[[^\]]*\]\s*/, ''));
+        errs = [...new Set((res.notes || []).filter(n => n.level === 'error').map(n => n.msg).concat(mErr))];
         const changed = ADV_KEYS.filter(k => JSON.stringify(D.sp[k]) !== JSON.stringify(g.spec[k]));
         let body = '<p class="fixintro">값을 바꾼 뒤 <b>[확인 — 적용]</b>을 누르면 한 번에 적용됩니다. 처음엔 그대로 두어도 됩니다.</p>' + A.adv;
         body += '<div class="fixres"><small>적용하면</small><b>' + (changed.length ? '바뀐 값 ' + changed.length + '개 · 공정 ' + res.ops.length + '단계' : '바뀐 값 없음') + '</b></div>';
@@ -1104,18 +1121,19 @@
     openDlg('세부 설정 · ' + g.name, build, u2 => u2.btn('기본값으로', () => { const d0 = C.newPocketSpec(); ADV_KEYS.forEach(k => { D.sp[k] = d0[k]; }); re(); }, 'sm', 'id="btnAdvReset"') + '<span style="flex:1"></span>' +
       u2.btn('취소', () => { S.advD = null; closeDlg($('#dlg2')); }, '') +
       u2.btn('확인 — 적용', () => {
+        flushChange(); build(U('chk')); // 방금 친 값부터 반영하고 오류·결과를 다시 계산
         if (errs.length) { beep(); toast('빨간 줄을 고쳐야 적용됩니다.', 'err'); return; }
         const sp = g.spec; mutate(() => { ADV_KEYS.forEach(k => { sp[k] = C.clone(D.sp[k]); }); });
         S.advD = null; closeDlg($('#dlg2')); toast('세부 설정을 적용했습니다.', 'ok');
       }, 'primary', 'id="btnAdvOk"' + (errs.length ? ' aria-disabled="true"' : '')), { second: true, narrow: true, onClose: () => { S.advD = null; } });
-    if (!again) { const fi = document.querySelector('#dlg2 input.numin, #dlg2 button'); if (fi) fi.focus(); }
+    if (!again) { const fi = document.querySelector('#dlg2 .dbody input.numin') || document.querySelector('#dlg2 .dbody button'); if (fi) fi.focus(); }
   }
   // [V2] 포켓 고급 설정 내용 (속성 패널의 '모두 펼쳐 보기' 와 세부 설정 창이 같이 씀). set·mut 는 값 바꾸는 방법 (패널 = 바로 적용, 창 = 복사본)
   function pocketAdv(u, sp, set, mut, res) {
     const prof = sp.draft > 0 || sp.topR > 0 || sp.floorR > 0, rough = res && res.ops ? res.ops.find(o => o.type === 'pocketRough') : null;
     let adv = '<h4>절삭 설정</h4><div class="grid2">' +
       u.fld('경로 간격 (공구 지름 %)', u.num(sp.stepover, set(v => { sp.stepover = v; }), 'min="10" max="' + C.STEPOVER_MAX + '"'), '10~' + C.STEPOVER_MAX + '%. 클수록 빠르지만 공구 부하가 큽니다 (권장 40~50%)') +
-      modeNum(u, '한 번에 내려가는 깊이 (1회 절입)', sp.stepdown, set(v => { sp.stepdown = v; }), ['자동', '직접'], '자동' + (rough ? ' — 지금 ' + uf(rough.stepdown) + 'mm씩' : ''), rough ? rough.stepdown : 1, '자동이면 재질·공구 지름으로 계산합니다', 'sd') +
+      modeNum(u, '한 번에 내려가는 양 (1회 절입)', sp.stepdown, set(v => { sp.stepdown = v; }), ['자동', '직접'], '자동' + (rough ? ' — 지금 ' + uf(rough.stepdown) + 'mm씩' : ''), rough ? rough.stepdown : 1, '자동이면 재질·공구 지름으로 계산합니다', 'sd') +
       u.fld('황삭 측벽 남김 (mm)', u.num(sp.allowWall, set(v => { sp.allowWall = v; })), '황삭 뒤 남길 벽 두께 (예 0.2)') +
       u.fld('황삭 바닥 남김 (mm)', u.num(sp.allowFloor, set(v => { sp.allowFloor = v; })), '황삭 뒤 남길 바닥 두께 (예 0.1)') + '</div>' +
       (sp.semi ? '<div class="grid3">' + modeNum(u, '중삭 내려가는 방법 (중삭 단 깊이)', sp.semiStep, set(v => { sp.semiStep = Math.max(0, v); }), ['한 번에', '나눠서'], '한 번에 전체 높이', 1, '나눠서면 그 깊이씩 내려가며 다듬습니다 (예 0.5·1mm)', 'ss') + u.fld('중삭 측벽 남김', u.num(sp.semiWall, set(v => { sp.semiWall = v; }))) + u.fld('중삭 바닥 남김', u.num(sp.semiFloor, set(v => { sp.semiFloor = v; }))) + '</div>' : '') +
@@ -1129,7 +1147,7 @@
       '<div class="fld"><span>입구 R (윗 모서리)</span><div class="row">' + u.check(sp.topR > 0, set(v => { sp.topR = v ? 1 : 0; }), '사용') + (sp.topR > 0 ? u.num(sp.topR, set(v => { sp.topR = Math.max(0, v); }), 'style="width:80px"') : '') + '</div></div>' +
       '<div class="fld"><span>바닥 R (아래 모서리)</span><div class="row">' + u.check(sp.floorR > 0, set(v => { sp.floorR = v ? 1 : 0; }), '사용') + (sp.floorR > 0 ? u.num(sp.floorR, set(v => { sp.floorR = Math.max(0, v); }), 'style="width:80px"') : '') + '</div></div></div>' +
       (prof ? '<div class="opinfo">구배·R 은 마지막 <b>측벽 형상</b> 공정이 위에서부터 계단식으로 깎습니다 (가장 안쪽 ' + uf(C.pocketProfInset(sp, sp.thru ? P.stock.sz + sp.brk : sp.depth)) + 'mm). 2D 화면의 [단면도]로 확인하세요.</div>' : '');
-    const advSum = ['경로 간격 ' + sp.stepover + '%', sp.stepdown > 0 ? '절입 ' + sp.stepdown : '절입 자동', prof ? '구배 ' + sp.draft + '° R' + sp.topR + '/' + sp.floorR : '', sp.corner === 'drill' ? '모서리 드릴 구멍' : sp.corner === 'mill' ? (sp.cornerHow === 'helix' ? '모서리 돌며 파기' : '모서리 찍어 파기') : '', sp.wear > 0 ? '벽 아래 +' + sp.wear : ''] // [V2] '50%' 만 보이던 요약을 알아볼 수 있게, 코너 처리 이름 한 벌로.filter(Boolean).join(' · ');
+    const advSum = ['경로 간격 ' + sp.stepover + '%', sp.stepdown > 0 ? '절입 ' + sp.stepdown : '절입 자동', prof ? '구배 ' + sp.draft + '° R' + sp.topR + '/' + sp.floorR : '', sp.corner === 'drill' ? '모서리 드릴 구멍' : sp.corner === 'mill' ? (sp.cornerHow === 'helix' ? '모서리 돌며 파기' : '모서리 찍어 파기') : '', sp.wear > 0 ? '벽 아래 +' + sp.wear : ''].filter(Boolean).join(' · '); // [V2] '50%' 만 보이던 요약을 알아볼 수 있게, 코너 처리 이름 한 벌로
     return { adv, advSum };
   }
   // [V2] '0 = 자동' 대신 [자동|직접]·[한 번에|나눠서] 선택. 0 을 저장하는 것은 그대로 (NC 같음)
@@ -1228,7 +1246,7 @@
     if (!g || !g.spec) return;
     const sp = g.spec, circ = sp.shape === 'circle';
     if (!S.fixD || S.fixD.gid !== g.id) S.fixD = { gid: g.id, mode: 'meas', mx: null, my: null, md: null, mz: null, sx: 'both', sy: 'both', add: false, d: { xp: 0, xm: 0, yp: 0, ym: 0, d: 0, z: 0 } };
-    const D = S.fixD, re = () => { const f = focusSel(document.activeElement); openFixDlg(g, true); restoreFocus(f); }; // [V2] 다시 그려도 포커스 유지
+    const D = S.fixD, re = () => { if (S.fixD !== D || !$('#dlg2').open || afterPress(re)) return; const f = focusSel(document.activeElement); openFixDlg(g, true); restoreFocus(f); }; // [V2] 다시 그려도 포커스 유지, 닫힌 뒤 다시 열리지 않게
     const cur = C.pocketFix(sp), r4 = v => Math.round(v * 10000) / 10000;
     let errs = [], fin = {}, txt = ''; // 창 내용(body)을 그릴 때 계산 → [확인]이 씀
     const build = u => {
@@ -1286,6 +1304,7 @@
     };
     openDlg('치수 보정 · ' + g.name, build, u2 => u2.btn('취소', () => { S.fixD = null; closeDlg($('#dlg2')); }, '') +
       u2.btn('확인 — 적용', () => {
+        flushChange(); build(U('chk')); // [V2] 잰 값을 친 직후 바로 눌러도 반영 (보정값·오류 다시 계산)
         if (errs.length) { beep(); toast('빨간 줄을 고쳐야 적용됩니다.', 'err'); return; }
         mutate(() => { sp.fixXp = fin.xp; sp.fixXm = fin.xm; sp.fixYp = fin.yp; sp.fixYm = fin.ym; sp.fixD = fin.d; sp.fixZ = fin.z; sp.fixRef = txt ? C.pocketFixRef(g, machine(), P.stock, P) : ''; }); // [V1 검토] 지금 값 = 깎은 상태로 기록
         S.fixD = null; closeDlg($('#dlg2'));
