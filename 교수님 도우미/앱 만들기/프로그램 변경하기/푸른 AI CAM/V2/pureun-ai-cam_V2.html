@@ -18583,7 +18583,7 @@ DEALINGS IN THE SOFTWARE.
     lines.push('<b>모서리</b> ' + corner + (sp.wear > 0 ? ' · 벽 아래 +' + sp.wear : '') + (sp.draft > 0 || sp.topR > 0 || sp.floorR > 0 ? ' · 구배 ' + sp.draft + '° R' + sp.topR + '/' + sp.floorR : ''));
     // 세부 설정 칸의 오류: 카드에 빨간 줄 (줄이 저절로 펼쳐지고 ! 표시) — 칸 자체는 창 안에 있음
     const ADVF = ['경로 간격', '절입', '측벽', '바닥', '구배', '계단', '입구 R', '바닥 R', '단 깊이'];
-    const core = m => m.replace(/^\[[^\]]*\]\s*(공정 \d+ \([^)]*\)|[^:]{0,40}):\s*/, ''); // 앞의 '[가공] 공정 3 (포켓 측벽 정삭):' 은 빼고 판정 (깊이 오류가 '측벽' 으로 잡히던 것)
+    const core = m => m.replace(/^\[[^\]]*\]\s*/, '').replace(/^(공정 \d+ \([^)]*\)|[^:]{0,40}):\s*/, ''); // 앞의 '[가공] 공정 3 (포켓 측벽 정삭):' 은 빼고 판정 (깊이 오류가 '측벽' 으로 잡히던 것)
     const aerr = FLD && FLD.list ? FLD.list.filter(i => i.level === 'error' && ADVF.includes(bestKey(core(i.msg)))) : [];
     return '<div class="advcard' + (aerr.length ? ' err' : '') + '">' + lines.map(l => '<div>' + l + '</div>').join('') + (aerr.length ? '<div class="note error">✖ 세부 설정 값에 오류가 있습니다: ' + esc(aerr[0].msg.replace(/^\[[^\]]*\]\s*(공정 \d+ \([^)]*\)|[^:]{0,40}):\s*/, '')) + '</div>' : '') + '<div class="row">' + u.btn(ico('i-r-props') + '세부 설정 바꾸기…', () => openAdvDlg(g), 'primary sm', 'id="btnAdvOpen"') + '</div></div>';
   }
