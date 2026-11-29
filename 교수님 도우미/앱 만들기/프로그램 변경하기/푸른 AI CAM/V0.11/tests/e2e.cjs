@@ -1515,6 +1515,21 @@ function serve() {
     await Q(() => window.__PCAM_UI__.setVMode('2d')); await sleep(400);
     const lw = await Q(() => { const u = window.__PCAM_UI__, st = u.P.stock; u.S.view.fitted = false; u.G.draw(); const a = u.G.w2s(0, 0), b = u.G.w2s(st.sx, st.sy), w0 = Math.abs(b[0] - a[0]); u.S.sec.on = true; u.S.sec.dir = 'h'; u.S.view.fitted = false; u.G.draw(); const c = u.G.w2s(0, 0), d = u.G.w2s(st.sx, st.sy), w1 = Math.abs(d[0] - c[0]); u.S.sec.on = false; u.S.view.fitted = false; u.G.draw(); return { w0, w1 }; });
     ok('[V0.11 검토] 낮은 화면(780×390)에서 가로 단면도를 켜도 평면도 크기가 그대로 (점으로 줄어들지 않음)', lw.w0 > 60 && Math.abs(lw.w1 - lw.w0) < 1, JSON.stringify(lw));
+    // --- [재확인] 새 프로젝트를 연 직후 2D 에서 '이동이 없는 줄'을 눌러도 그 줄이 표시됨 (3D 를 처음 열 때 표시가 지워지지 않게) ---
+    {
+      const pr = await cq.newPage(); pr.on('dialog', d => d.accept()); await pr.setViewportSize({ width: 1440, height: 900 });
+      await pr.goto('file://' + HTML); await sleep(500); await nolock(pr);
+      await pr.click('#btnProjects'); await sleep(250); await pr.click('#btnSample'); await sleep(600); await pr.click('#railCode'); await sleep(300);
+      const cl2 = await pr.evaluate(() => +[...document.querySelectorAll('#ncView .ncl')].find(r => /^\(OP2 /.test(r.querySelector('code').textContent)).dataset.ln);
+      await pr.click('#ncView .ncl[data-ln="' + cl2 + '"]'); await sleep(1800);
+      const f1 = await pr.evaluate(() => { const u = window.__PCAM_UI__, c = document.querySelector('#ncView .ncl.cur'); return { cur: c ? +c.dataset.ln : 0, pick: u.S.ncPick, mode: u.S.vmode, t: u.V3.time() }; });
+      ok('[V0.11 재확인] 2D 에서 처음 누른 줄이 이동 없는 줄(공정 주석)이어도 3D 로 넘어간 뒤 그 줄이 표시됨', f1.cur === cl2 && f1.pick === cl2 && f1.mode === '3d' && f1.t > 0, JSON.stringify([cl2, f1]));
+      // 휴대폰 폭에서 세로 단면: 옆 창 자리를 비워 평면도가 가려지지 않음
+      await pr.setViewportSize({ width: 390, height: 780 }); await sleep(500);
+      const ph = await pr.evaluate(() => { const u = window.__PCAM_UI__, st = u.P.stock; u.setVMode('2d'); u.S.sec.on = true; u.S.sec.dir = 'v'; u.S.view.fitted = false; u.G.draw(); const cv = document.querySelector('#view canvas') || document.querySelector('canvas'), w = cv.getBoundingClientRect().width, x1 = Math.max(u.G.w2s(0, 0)[0], u.G.w2s(st.sx, st.sy)[0]); u.S.sec.on = false; u.S.view.fitted = false; u.G.draw(); return { w, x1, pane: Math.max(150, Math.min(280, w * 0.3)) }; });
+      ok('[V0.11 재확인] 휴대폰 폭(390)에서 세로 단면을 켜도 평면도가 옆 창에 가려지지 않음', ph.w < 460 && ph.x1 <= ph.w - ph.pane + 1, JSON.stringify(ph));
+      await pr.close();
+    }
     ok('[V0.11 검토] 화면 오류 없음', eq.length === 0, eq.slice(0, 5).join('|'));
     await cq.close();
   }

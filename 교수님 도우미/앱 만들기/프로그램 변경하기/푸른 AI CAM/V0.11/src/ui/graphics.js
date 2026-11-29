@@ -26,7 +26,7 @@
     const { w, h } = canvasSize(); if (!w || !h) return;
     const sw = Math.max(x1 - x0, 1), sh = Math.max(y1 - y0, 1);
     // [V0.11] 단면도가 켜져 있으면 그 자리(가로 = 아래 띠, 세로 = 오른쪽 옆 창)를 비워 두고 맞춤 — 단면이 평면도를 가리지 않음
-    const sec = S.sec && S.sec.on, padR = sec && S.sec.dir === 'v' && w >= 460 ? secW(w) : 0, padB = sec && S.sec.dir !== 'v' && h >= 380 ? secH(h) : 0; // 화면이 좁거나 낮으면 비우지 않음(평면도가 너무 작아짐) — 단면이 평면도 위에 겹침
+    const sec = S.sec && S.sec.on, padR = sec && S.sec.dir === 'v' && w >= 300 ? secW(w) : 0, padB = sec && S.sec.dir !== 'v' && h >= 380 ? secH(h) : 0; // 화면이 낮으면(가로 단면) 비우지 않음 — 평면도가 점으로 줄어들기 때문. 세로 단면 옆 창은 휴대폰 폭(390)에서도 비워 평면도가 가려지지 않게
     S.view.scale = Math.max(0.05, Math.min((w - padR - 60) / sw, (h - padB - 60) / sh));
     S.view.cx = (x0 + x1) / 2 + padR / 2 / S.view.scale; S.view.cy = (y0 + y1) / 2 - padB / 2 / S.view.scale; S.view.fitted = true;
   }

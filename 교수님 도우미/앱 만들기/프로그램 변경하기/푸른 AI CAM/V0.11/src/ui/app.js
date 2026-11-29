@@ -323,7 +323,7 @@
     $('#canvasWrap').hidden = S.vmode !== '2d'; $('#v3wrap').hidden = S.vmode !== '3d';
     const c = counts(), bd = $('#chkBadge'), ne = c.e + c.ne;
     bd.className = 'badge ' + (ne ? 'err' : (c.w + c.nw || (S.nc.edited && !S.nc.editVerify) ? 'warn' : 'ok'));
-    bd.textContent = ne ? ne : (c.w + c.nw ? c.w + c.nw : '✓');
+    bd.textContent = ne ? ne : (c.w + c.nw ? c.w + c.nw : S.nc.edited && !S.nc.editVerify ? '!' : '✓');
     const rb = $('#railBadge'); rb.className = bd.className; rb.textContent = bd.textContent; // [V0.8] 오른쪽 아이콘 줄의 검증 배지
     $('#drawerIcon').innerHTML = ico(S.bottomTab === 'code' ? 'i-r-code' : 'i-r-check'); $('#drawerTitle').textContent = S.bottomTab === 'code' ? 'G코드' : '검증 결과';
     $('#railCodeDot').hidden = !(S.nc.edited && !S.nc.editVerify); // 손으로 고친 NC 가 재검증 전이면 주황 점
@@ -1489,6 +1489,7 @@
     S.ncPick = ln; showLine(ln, scroll);
     const inView = !!$('#ncView'); if (inView) S.ncFocus = true;
     const ok = seekLine(ln);
+    S.ncPick = ln; // [V0.11 재확인] 3D 를 처음 열면 새 NC 로 보고 고른 줄 표시를 지우므로(clearLine) 다시 넣음 — 이동이 없는 줄을 눌러도 그 줄이 표시되게
     showLine(ln, scroll); // 화면을 다시 그렸을 수 있음
     S.ncFocus = false;
     return ok;
@@ -1639,7 +1640,8 @@
       if (hadV || src0 !== simSource()) { renderTop(); renderStatus(); } upd(); { const ln = ta.value.slice(0, ta.selectionStart).split('\n').length; S.ncLine = ln; S.ncPick = ln; showLineBar(ta, ln); } const sm = ta.closest('.codewrap').previousElementSibling.querySelector('small'); if (sm) sm.innerHTML = '<span style="color:var(--warn)">수정됨 · 재검증 필요</span>'; });
     // 검증을 통과하지 못한 G코드는 직접 선택해 복사하는 것도 막음 (복사 버튼과 같은 기준)
     ta.addEventListener('copy', e => { if (isEditing()) return; const st = downloadState(); if (!st.ok) { e.preventDefault(); beep(); return toast('복사 차단: ' + st.why + ' (검증을 통과한 G코드만 복사할 수 있습니다)', 'err'); }
-      if (S.nc.edited && e.clipboardData && ta.selectionStart === 0 && ta.selectionEnd === ta.value.length) { e.preventDefault(); e.clipboardData.setData('text/plain', stampEdited(S.nc.editText).text); toast('고친 G코드를 복사했습니다 — 검증용(TEST)·USER EDITED 표시를 넣었습니다.', 'ok'); } });
+      if (S.nc.edited && e.clipboardData && ta.selectionStart === 0 && ta.selectionEnd === ta.value.length) { e.preventDefault(); e.clipboardData.setData('text/plain', stampEdited(S.nc.editText).text); toast('고친 G코드를 복사했습니다 — 검증용(TEST)·USER EDITED 표시를 넣었습니다.', 'ok'); }
+      else if (S.nc.edited && ta.selectionEnd - ta.selectionStart < ta.value.length) toast('고친 G코드의 일부만 복사했습니다 (표시 줄 없음). 장비에는 [전체 복사]나 [NC 저장]으로 넣으세요.', 'warn'); });
     ta.addEventListener('cut', e => { if (!isEditing() && !downloadState().ok) e.preventDefault(); });
     // [V0.11] 커서가 있는 줄 → 그 줄까지 가공된 상태로 3D 이동 (읽기 전용·수정 모드 모두). 마우스 클릭과 방향키 모두.
     //   수정 모드에서 글을 바꾼 뒤에는 재검증 전까지 시뮬레이션이 없으므로 줄 표시만 한다 (재검증 규칙은 그대로)
