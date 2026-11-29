@@ -322,7 +322,7 @@
     $('#tab2d').setAttribute('aria-selected', S.vmode === '2d'); $('#tab3d').setAttribute('aria-selected', S.vmode === '3d');
     $('#canvasWrap').hidden = S.vmode !== '2d'; $('#v3wrap').hidden = S.vmode !== '3d';
     const c = counts(), bd = $('#chkBadge'), ne = c.e + c.ne;
-    bd.className = 'badge ' + (ne ? 'err' : (c.w + c.nw ? 'warn' : 'ok'));
+    bd.className = 'badge ' + (ne ? 'err' : (c.w + c.nw || (S.nc.edited && !S.nc.editVerify) ? 'warn' : 'ok'));
     bd.textContent = ne ? ne : (c.w + c.nw ? c.w + c.nw : '✓');
     const rb = $('#railBadge'); rb.className = bd.className; rb.textContent = bd.textContent; // [V0.8] 오른쪽 아이콘 줄의 검증 배지
     $('#drawerIcon').innerHTML = ico(S.bottomTab === 'code' ? 'i-r-code' : 'i-r-check'); $('#drawerTitle').textContent = S.bottomTab === 'code' ? 'G코드' : '검증 결과';
@@ -1271,6 +1271,7 @@
   function renderStatus() {
     const u = U('sb'), c = counts(), ds = downloadState(), m = machine(), ne = c.e + c.ne, nw = c.w + c.nw;
     let h = !P.groups.length ? '<span class="sb">' + ico('i-plus') + '가공을 추가하세요 (왼쪽 [+ 가공 추가])</span>'
+      : !ne && S.nc.edited && !S.nc.editVerify ? u.btn(ico('i-warn') + '고친 G코드 — 재검증 필요', () => openDrawer('code'), 'sb warn', 'title="G코드를 손으로 고쳤습니다. [수정 완료] 또는 [수정본 재검증]을 눌러 다시 검증해야 저장할 수 있습니다"') // [V0.11 검토] 재검증 전에는 '검증 통과'라고 하지 않음
       : u.btn(ico(ne ? 'i-x' : nw ? 'i-warn' : 'i-check') + (ne ? '오류 ' + ne + '건 — NC 차단' : nw ? '경고 ' + nw + '건' : '검증 통과'), () => openDrawer('check'), 'sb ' + (ne ? 'err' : nw ? 'warn' : 'ok'), 'title="검증 결과 보기"');
     if (ds.ok && ds.test) h += '<span class="pill warn" title="관리자가 실가공 검증을 승인하기 전까지 NC 파일은 TEST 로 표시됩니다">검증용(TEST)</span>';
     h += '<span class="sbsep"></span>';
@@ -1504,14 +1505,19 @@
   }
   // 글상자의 실제 줄 높이: 브라우저는 줄 높이를 1/64px 단위로 맞추므로(13px×1.65 = 21.45 → 21.4375) 계산값을 그대로 쓰면 수천 줄 뒤에서 띠가 한두 줄 어긋난다 → 같은 글꼴로 64줄을 재서 구함
   function linePitch(ta) {
+    const hin = ta.parentElement && ta.parentElement.querySelector('.edin'), n = hin ? hin.children.length : 0;
+    if (n > 1) { const h = (hin.lastElementChild.getBoundingClientRect().bottom - hin.firstElementChild.getBoundingClientRect().top) / n; if (h > 4) return h; } // 색칠한 판의 줄 = 글상자의 줄
     const cs = getComputedStyle(ta), key = cs.fontSize + '|' + cs.lineHeight + '|' + cs.fontFamily;
     if (ta._lp && ta._lpKey === key) return ta._lp;
+    const fs = parseFloat(cs.fontSize) || 13, lhv = parseFloat(cs.lineHeight);
     const d = document.createElement('div'); d.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;white-space:pre;padding:0;border:0';
-    d.style.font = cs.font; d.style.lineHeight = cs.lineHeight; d.textContent = new Array(65).join('X\n') + 'X';
-    document.body.appendChild(d); const h = d.getBoundingClientRect().height / 65; d.remove();
-    ta._lpKey = key; ta._lp = h > 4 ? h : (parseFloat(cs.lineHeight) || 20);
+    d.style.fontFamily = cs.fontFamily; d.style.fontSize = cs.fontSize; d.style.lineHeight = lhv > 0 ? String(lhv / fs) : 'normal'; // px 값이 아니라 배수로 — 글상자(line-height:1.65)와 같은 반올림이 되게
+    d.textContent = new Array(257).join('X\n') + 'X';
+    document.body.appendChild(d); const h = d.getBoundingClientRect().height / 257; d.remove();
+    ta._lpKey = key; ta._lp = h > 4 ? h : (lhv || 20);
     return ta._lp;
   }
+  function clearLine() { S.ncPick = 0; S.ncLine = 0; const v = $('#ncView'); if (v && v._cur) { v._cur.classList.remove('cur'); v._cur = null; } const bar = $('#ncCurBar'); if (bar) bar.hidden = true; }
   function showLineBar(ta, ln) { const lh = linePitch(ta), pad = parseFloat(getComputedStyle(ta).paddingTop) || 0, bar = $('#ncCurBar'); if (bar) { bar.hidden = false; bar.style.top = (pad + (ln - 1) * lh - ta.scrollTop) + 'px'; bar.style.height = lh + 'px'; } }
   // [V0.9 검토] 선택이 G코드 보기와 겹치면: ① 검증을 통과하지 못한 G코드는 복사 차단 ② 골라 보는 중(일부만 보임)이면 '부분 복사' 경고
   document.addEventListener('copy', e => {
@@ -1522,6 +1528,7 @@
     const st = downloadState();
     if (!st.ok) { e.preventDefault(); beep(); toast('복사 차단: ' + st.why + ' (검증을 통과한 G코드만 복사할 수 있습니다)', 'err'); return; }
     const sec = ncSections(), part = ncSelOps(sec).length > 0, whole = !part && String(sel).replace(/\r/g, '').includes(S.nc.edited ? S.nc.editText : S.nc.text);
+    if (whole && S.nc.edited && e.clipboardData) { e.preventDefault(); e.clipboardData.setData('text/plain', stampEdited(S.nc.editText).text); return toast('고친 G코드를 복사했습니다 — 저장할 때와 같이 검증용(TEST)·USER EDITED 표시를 넣었습니다.', 'ok'); } // [V0.11 검토] 수정본 전체 복사 = 저장 파일과 같은 표시
     if (!whole) toast(part ? '고른 공정만 복사했습니다 — 머리말·TEST 표시·M30 이 없는 부분입니다. 장비에는 [전체 복사]나 [NC 저장]으로 넣으세요.' : '일부만 복사했습니다. 장비에는 [전체 복사]나 [NC 저장]으로 넣으세요.', 'warn');
   });
   function bindNcView() {
@@ -1576,7 +1583,7 @@
     const text = S.nc.edited ? S.nc.editText : S.nc.text;
     let h = '<div class="codebar">' +
       u.btn(DENSE() ? '⟳ 다시 생성' : '다시 생성', () => { if (S.nc.edited && !confirm('수정한 내용이 사라지고 현재 설정으로 다시 생성합니다.')) return; S.nc.edited = false; S.nc.editing = false; S.nc.editText = ''; S.nc.editVerify = null; renderAll(); toast('G코드를 다시 생성했습니다.'); }, 'sm', S.nc.edited ? 'title="고친 내용을 버리고 지금 설정으로 G코드를 다시 만듭니다"' : '') +
-      u.btn(DENSE() ? '⧉ 복사' : '전체 복사', () => { const st = downloadState(); if (!st.ok) { beep(); return toast('복사 차단: ' + st.why + ' (검증을 통과한 G코드만 복사할 수 있습니다)', 'err'); } copyText(text); }, 'sm', ds.ok ? '' : 'aria-disabled="true" title="검증 통과 후 복사 가능"') +
+      u.btn(DENSE() ? '⧉ 복사' : '전체 복사', () => { const st = downloadState(); if (!st.ok) { beep(); return toast('복사 차단: ' + st.why + ' (검증을 통과한 G코드만 복사할 수 있습니다)', 'err'); } copyText(S.nc.edited ? stampEdited(S.nc.editText).text : S.nc.text); if (S.nc.edited) toast('고친 G코드를 복사했습니다 — 저장할 때와 같이 검증용(TEST)·USER EDITED 표시를 넣었습니다.', 'ok'); }, 'sm', ds.ok ? '' : 'aria-disabled="true" title="검증 통과 후 복사 가능"') +
       (!S.nc.edited ? u.btn(DENSE() ? '✎ 직접 수정' : '직접 수정', () => {
         if (!S.nc.text) return toast('먼저 오류를 해결하여 G코드를 생성하세요.', 'err');
         if (!confirm('G코드를 직접 수정하면 기존 검증 결과가 무효화되고, 저장 전에 재검증이 필요합니다.\n계속할까요?')) return;
@@ -1592,21 +1599,28 @@
     // [V0.11] 수정 화면도 보기 화면과 같은 모습: 같은 글씨 · 색 구분 · 공구별 배경색 (글상자를 투명하게 해서 색칠한 판 위에 겹침)
     const hl = editing && !DENSE();
     h += '<div class="codewrap' + (hl ? ' ed' : '') + '"><div class="curbar" id="ncCurBar" hidden></div><div class="gutter" id="ncGutter"></div>' + (hl ? '<div class="edbox"><div class="edhi" id="ncHi" aria-hidden="true"><div class="edin"></div></div>' : '') +
-      '<textarea id="ncText" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-label="G코드' + (editing ? ' (수정 중)' : '') + '" ' + (editing ? 'class="edited' + (hl ? ' hl' : '') + '"' : 'readonly') + '>' + esc(text) + '</textarea>' + (hl ? '</div>' : '') + '</div>';
+      '<textarea id="ncText" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-label="G코드' + (editing ? ' (수정 중)' : '') + '" ' + (editing ? 'class="edited' + (hl ? ' hl' : '') + '"' : 'readonly') + '>\n' + esc(text) + '</textarea>' + (hl ? '</div>' : '') + '</div>';
     return h;
   }
   function bindCode() {
     const ta = $('#ncText'), gu = $('#ncGutter'); if (!ta) return;
     const hi = $('#ncHi'), hin = hi && hi.firstElementChild;
     // 색칠한 판: 줄마다 공구별 배경색 + 글자 색 구분 (보기 화면과 같은 규칙). 글상자와 줄 높이·글꼴이 같아 글자가 정확히 겹친다
+    let hlLines = [];
+    const rowOf = (l, cls, big) => { const tc = !big && /\bT(\d+)\b.*\bM0?6\b/.exec(l.replace(/\([^)]*\)/g, '')); return '<div class="' + cls + (tc ? ' tc' : '') + '">' + (big ? esc(l) : ncTokens(l)) + (tc ? '<em class="tcl">T' + String(+tc[1]).padStart(2, '0') + ' 공구 교환</em>' : '') + '</div>'; };
+    // [V0.11 검토] 글자 하나마다 전체를 다시 만들지 않고 '바뀐 줄'만 바꿈 (긴 NC 에서 타자 지연 방지). 공구별 바탕색은 줄마다 다시 확인(공정 주석이 바뀌면 아래 줄 색도 바뀜)
     const paint = () => {
       if (!hin) return;
-      const sec = ncSections(), big = sec.lines.length > 9000; let out = '';
-      for (let i = 0; i < sec.lines.length; i++) {
-        const l = sec.lines[i], op = sec.opOf[i + 1], o = op > 0 ? sec.byIdx.get(op) : null, tc = !big && /\bT(\d+)\b.*\bM0?6\b/.exec(l.replace(/\([^)]*\)/g, ''));
-        out += '<div class="el' + (o ? ' tn' + o.tint : op < 0 ? ' tail' : ' head') + (tc ? ' tc' : '') + '">' + (big ? esc(l) : ncTokens(l)) + (tc ? '<em class="tcl">T' + String(+tc[1]).padStart(2, '0') + ' 공구 교환</em>' : '') + '</div>';
-      }
-      hin.innerHTML = out;
+      const sec = ncSections(), L = sec.lines, n = L.length, m = hlLines.length, big = n > 9000;
+      const clsOf = i => { const op = sec.opOf[i + 1], o = op > 0 ? sec.byIdx.get(op) : null; return 'el' + (o ? ' tn' + o.tint : op < 0 ? ' tail' : ' head'); };
+      if (hin._big !== big) { hin._big = big; hlLines = []; hin.textContent = ''; return paint(); } // 색 구분 켜짐/꺼짐이 바뀌면 처음부터
+      let a = 0; while (a < n && a < m && L[a] === hlLines[a]) a++;
+      let z = 0; while (z < n - a && z < m - a && L[n - 1 - z] === hlLines[m - 1 - z]) z++;
+      const kids = hin.children;
+      for (let k = m - z - 1; k >= a; k--) hin.removeChild(kids[k]);
+      if (n - z > a) { let out = ''; for (let i = a; i < n - z; i++) out += rowOf(L[i], clsOf(i), big); const ref = kids[a] || null; if (ref) ref.insertAdjacentHTML('beforebegin', out); else hin.insertAdjacentHTML('beforeend', out); }
+      for (let i = 0; i < n; i++) { if (i >= a && i < n - z) continue; const el = kids[i], want = clsOf(i) + (el.classList.contains('tc') ? ' tc' : ''); if (el.className !== want) el.className = want; }
+      hlLines = L.slice();
     };
     const syncHi = () => { if (hin) hin.style.transform = 'translate(' + (-ta.scrollLeft) + 'px,' + (-ta.scrollTop) + 'px)'; };
     if (hi) { // 굵은 글씨의 글자 너비가 보통 글씨와 다른 글꼴이면(드묾) 굵게 하지 않음 — 커서 위치가 어긋나지 않게
@@ -1620,10 +1634,12 @@
     upd();
     ta.addEventListener('scroll', () => { gu.scrollTop = ta.scrollTop; syncHi(); if (S.ncLine) showLineBar(ta, S.ncLine); });
     if (S.ncLine) showLineBar(ta, S.ncLine);
-    ta.addEventListener('input', () => { if (!isEditing()) return; const had = !!simSource(); S.nc.editText = ta.value; if (had !== !!simSource() && S.vmode === '3d') update3D(); // [V0.11] 글이 생성된 NC 와 달라지면 시뮬레이션을 내리고(재검증 후 표시), 다시 같아지면 보여 줌
-      if (S.nc.editVerify) { S.nc.editVerify = null; renderTop(); renderStatus(); } upd(); { const ln = ta.value.slice(0, ta.selectionStart).split('\n').length; S.ncLine = ln; S.ncPick = ln; showLineBar(ta, ln); } const sm = ta.closest('.codewrap').previousElementSibling.querySelector('small'); if (sm) sm.innerHTML = '<span style="color:var(--warn)">수정됨 · 재검증 필요</span>'; });
+    ta.addEventListener('input', () => { if (!isEditing()) return; const src0 = simSource(), hadV = !!S.nc.editVerify; S.nc.editText = ta.value; S.nc.editVerify = null; // [V0.11 검토] 글이 바뀌면 재검증 결과를 '먼저' 무효로 — 통과했던 수정본을 다시 고칠 때 옛 시뮬레이션이 남지 않게
+      if (src0 !== simSource()) { S.est = estimate(machine()); if (S.vmode === '3d') update3D(); } // 글이 검증본과 달라지면 시뮬레이션을 내리고(재검증 후 표시), 생성된 NC 와 다시 같아지면 보여 줌
+      if (hadV || src0 !== simSource()) { renderTop(); renderStatus(); } upd(); { const ln = ta.value.slice(0, ta.selectionStart).split('\n').length; S.ncLine = ln; S.ncPick = ln; showLineBar(ta, ln); } const sm = ta.closest('.codewrap').previousElementSibling.querySelector('small'); if (sm) sm.innerHTML = '<span style="color:var(--warn)">수정됨 · 재검증 필요</span>'; });
     // 검증을 통과하지 못한 G코드는 직접 선택해 복사하는 것도 막음 (복사 버튼과 같은 기준)
-    ta.addEventListener('copy', e => { if (isEditing()) return; const st = downloadState(); if (!st.ok) { e.preventDefault(); beep(); toast('복사 차단: ' + st.why + ' (검증을 통과한 G코드만 복사할 수 있습니다)', 'err'); } });
+    ta.addEventListener('copy', e => { if (isEditing()) return; const st = downloadState(); if (!st.ok) { e.preventDefault(); beep(); return toast('복사 차단: ' + st.why + ' (검증을 통과한 G코드만 복사할 수 있습니다)', 'err'); }
+      if (S.nc.edited && e.clipboardData && ta.selectionStart === 0 && ta.selectionEnd === ta.value.length) { e.preventDefault(); e.clipboardData.setData('text/plain', stampEdited(S.nc.editText).text); toast('고친 G코드를 복사했습니다 — 검증용(TEST)·USER EDITED 표시를 넣었습니다.', 'ok'); } });
     ta.addEventListener('cut', e => { if (!isEditing() && !downloadState().ok) e.preventDefault(); });
     // [V0.11] 커서가 있는 줄 → 그 줄까지 가공된 상태로 3D 이동 (읽기 전용·수정 모드 모두). 마우스 클릭과 방향키 모두.
     //   수정 모드에서 글을 바꾼 뒤에는 재검증 전까지 시뮬레이션이 없으므로 줄 표시만 한다 (재검증 규칙은 그대로)
@@ -1635,7 +1651,7 @@
       const st = ta.scrollTop, a0 = ta.selectionStart, a1 = ta.selectionEnd, had = document.activeElement === ta;
       S.ncCaret = { a0, a1, st, had };
       seekLine(ln);
-      S.ncCaret = null;
+      S.ncCaret = null; S.ncPick = ln; S.ncLine = ln;
       const t2 = $('#ncText'); if (t2 && t2 !== ta) { t2.scrollTop = st; if (had) { t2.focus({ preventScroll: true }); t2.setSelectionRange(a0, a1); } showLineBar(t2, ln); } // 3D 로 바꾸며 화면을 다시 그린 경우 커서 복원
     };
     ta.addEventListener('click', caret);
@@ -1687,20 +1703,25 @@
     L.splice(oi >= 0 ? oi + 1 : 1, 0, '(NC HASH ' + h + ' - ' + tag + ')');
     return { text: L.join('\n'), hash: h };
   }
+  // 손으로 고친 NC 에 넣는 표시 (저장·복사 공통): USER EDITED 줄, TEST 줄(지워졌으면 다시), 고친 글 기준 해시 줄
+  function stampEdited(text) {
+    if (!/USER EDITED/.test(text)) {
+      const L = text.split(/\r?\n/), oi = L.findIndex(l => /^\s*O\d/.test(l));
+      L.splice(oi >= 0 ? oi + 1 : 1, 0, '(USER EDITED - REVERIFIED ' + new Date().toISOString().slice(0, 10) + ')');
+      text = L.join('\n');
+    }
+    // TEST 표시 줄이 지워졌으면 다시 넣음 (파일 이름 TEST_ 와 내용 일치)
+    if (!/\(\*\*\* TEST ONLY/.test(text)) { const L = text.split(/\r?\n/), oi = L.findIndex(l => /^\s*O\d/.test(l)); L.splice(oi >= 0 ? oi + 1 : 1, 0, '(*** TEST ONLY - USER EDITED NC ***)'); text = L.join('\n'); }
+    return withHash(text, 'USER EDITED');
+  }
   function doDownload() {
     const ds = downloadState();
     if (!ds.ok) { beep(); toast('NC 생성 차단: ' + ds.why, 'err'); openDrawer('check'); return; }
-    let text = S.nc.edited ? S.nc.editText : S.nc.text, hash = S.nc.hash;
-    if (S.nc.edited) {
-      if (!/USER EDITED/.test(text)) {
-        const L = text.split(/\r?\n/), oi = L.findIndex(l => /^\s*O\d/.test(l));
-        L.splice(oi >= 0 ? oi + 1 : 1, 0, '(USER EDITED - REVERIFIED ' + new Date().toISOString().slice(0, 10) + ')');
-        text = L.join('\n');
-      }
-      // TEST 표시 줄이 지워졌으면 다시 넣음 (파일 이름 TEST_ 와 내용 일치)
-      if (!/\(\*\*\* TEST ONLY/.test(text)) { const L = text.split(/\r?\n/), oi = L.findIndex(l => /^\s*O\d/.test(l)); L.splice(oi >= 0 ? oi + 1 : 1, 0, '(*** TEST ONLY - USER EDITED NC ***)'); text = L.join('\n'); }
-      const w = withHash(text, 'USER EDITED'); text = w.text; hash = w.hash;
-    }
+    const raw0 = S.nc.edited ? S.nc.editText : S.nc.text, edited0 = !!S.nc.edited;
+    let text = raw0, hash = S.nc.hash;
+    if (S.nc.edited) { const w = stampEdited(text); text = w.text; hash = w.hash; }
+    // [V0.11 검토] 저장 직전에 다시 확인: 창을 연 뒤 프로젝트·G코드가 바뀌었으면 저장하지 않음 (창이 잡아 둔 옛 NC 를 저장하지 않게)
+    const still = () => { const now = downloadState(); if (now.ok && !!S.nc.edited === edited0 && (S.nc.edited ? S.nc.editText : S.nc.text) === raw0) return true; beep(); closeDlg(); toast('저장 창을 연 뒤 내용이 바뀌었습니다. 저장하지 않았습니다 — 다시 [NC 저장]을 눌러 주세요.', 'err'); renderAll(); return false; };
     const m = machine(), kb = Math.ceil(text.length / 1024), tooBig = m.memKB > 0 && kb > m.memKB;
     const nTools = (S.V.plan.steps || []).filter(s => s.toolChange).length;
     const checks = ['공구 길이 보정(H)·공작물 좌표계(' + P.settings.wcs + ') 값을 장비에 입력·확인', 'Z를 띄운 드라이런(공회전)과 싱글 블록으로 첫 가공 확인 예정', '클램프·지그 위치와 소재 하부 여유 확인' + (/G84/.test(text) ? ' · 탭 가공 시 오버라이드 100%' : '')];
@@ -1714,9 +1735,9 @@
       '<p><b>가공 전 점검</b> <small>(모두 확인해야 저장됩니다)</small></p>' + checks.map((c, i) => '<label class="chk"><input type="checkbox" class="ncChk" id="ncChk' + i + '"> ' + esc(c) + '</label>').join('') +
       '<p><small>' + (text.split('\n').length) + '줄 · ' + kb + 'KB · NC 해시 <b>' + esc(hash || '-') + '</b> · ' + (S.est ? '예상 가공 시간 약 ' + fmtSec(S.est.total) + ' (추정) · ' : '') + '자동 검증은 실제 가공 안전을 보장하지 않습니다. 저장하면 [가공 기록]에 남습니다.</small></p>',
     u => u.btn('취소', () => closeDlg(), '') +
-      (nTools > 1 && !S.nc.edited ? u.btn('공구별로 나눠 저장 (' + nTools + '개)', () => { if (!chkOk()) return; saveSplit(ds, fileName()); }, tooBig ? 'primary' : '', 'title="공구마다 따로 된 NC 프로그램(O번호 +1씩). 각 파일은 앞 파일이 깎은 상태를 이어받아 따로 검증합니다."') : '') +
+      (nTools > 1 && !S.nc.edited ? u.btn('공구별로 나눠 저장 (' + nTools + '개)', () => { if (!chkOk() || !still()) return; saveSplit(ds, fileName()); }, tooBig ? 'primary' : '', 'title="공구마다 따로 된 NC 프로그램(O번호 +1씩). 각 파일은 앞 파일이 깎은 상태를 이어받아 따로 검증합니다."') : '') +
       u.btn(ico('i-save') + '저장', () => {
-        if (!chkOk()) return;
+        if (!chkOk() || !still()) return;
         const name = fileName();
         downloadText(name, text.replace(/\r?\n/g, '\r\n') + '\r\n', 'text/plain');
         addRecord({ kind: 'save', file: name, hash, test: !!ds.test, lines: text.split('\n').length, kinds });
@@ -1770,7 +1791,7 @@
     if (S.vmode === '3d') {
       const views = [['iso', '등각'], ['top', '위'], ['front', '앞'], ['side', '옆']].map(v => u.btn(v[1], () => { if (V3 && V3.ok) V3.view(v[0]); }, 'sm', 'title="' + v[1] + ' 보기"')).join('');
       const paths = u.check(S.sim.showPaths, v => { S.sim.showPaths = v; if (V3 && V3.ok) V3.setShowPaths(v); }, '공구 경로') +
-        u.check(S.sim.spin !== false, v => { S.sim.spin = v; if (V3 && V3.ok) V3.setSpin(v); }, '공구 회전 (재생 중)') +
+        u.check(V3 && V3.ok ? V3.spin() : S.sim.spin !== false, v => { S.sim.spin = v; if (V3 && V3.ok) V3.setSpin(v); }, '공구 회전 (재생 중)') +
         u.check(S.sim.follow !== false, v => { S.sim.follow = v; }, 'G코드 창이 실행 중인 줄 따라가기');
       const res = u.select(S.sim.res, [['l', '해상도: 낮음(빠름)'], ['m', '해상도: 보통'], ['h', '해상도: 높음(느림)']], v => { S.sim.res = v; update3D(true); }, 'title="시뮬레이션 격자 해상도"');
       const sect = u.btn('단면 보기', () => { S.sim.section = !S.sim.section; applySection(); renderVTools(); }, 'sm' + (S.sim.section ? ' on' : ''), 'title="선택한 가공의 첫 위치(없으면 소재 중앙)에서 앞쪽을 잘라 구멍·포켓 깊이를 옆에서 봅니다" aria-pressed="' + !!S.sim.section + '"');
@@ -1980,7 +2001,7 @@
     renderSimbar();
     applySimSel(false); renderVTools(); // [V0.9] 고른 공정만 재생
     // [V0.6] 새 NC 를 처음 열면 '가공 전(소재)' 상태에서 시작 → 재생을 눌러 처음부터 봄. 확인 단계 ✓ 표시
-    if (S.flow.viewed !== S.nc.hash) { S.flow.viewed = S.nc.hash; try { v.seek(0); } catch (e) { /* 일부 환경 */ } const rg = $('#simRange'); if (rg) rg.value = 0; setTimeout(renderTree, 0); }
+    if (S.flow.viewed !== S.nc.hash) { S.flow.viewed = S.nc.hash; try { v.seek(0); } catch (e) { /* 일부 환경 */ } const rg = $('#simRange'); if (rg) rg.value = 0; setTimeout(renderTree, 0); clearLine(); } // [V0.11 검토] 새 NC = 줄 번호의 뜻이 달라짐 → 고른 줄 표시도 지움
     updateHUD(lastProg);
   }
   // 단면 위치: 선택한 가공의 선택 위치 → 첫 위치 → 소재 중앙 (Y)
@@ -2303,8 +2324,8 @@
       const xr = Math.min(W - 5, +X(Math.max(R, shankD / 2)) + 7), fl = t.type === 'chamfer' ? 0 : flute, ln = 'stroke="var(--tp-dim,#6b7787)" stroke-width="1" fill="none"';
       dim += '<path d="M' + X(-R) + ',' + (yTip + 5) + 'L' + X(R) + ',' + (yTip + 5) + 'M' + X(-R) + ',' + (yTip + 2) + 'v6M' + X(R) + ',' + (yTip + 2) + 'v6" ' + ln + '/>';
       if (fl > 0) dim += '<path d="M' + xr + ',' + Y(0) + 'L' + xr + ',' + Y(fl) + 'M' + (xr - 3) + ',' + Y(0) + 'h6M' + (xr - 3) + ',' + Y(fl) + 'h6" ' + ln + '/>';
-      dim += '<text x="' + W / 2 + '" y="' + (H - 13) + '" text-anchor="middle" class="tpd">Ø' + esc(uf(C.r3(D))) + ' · 날장 ' + esc(uf(C.r3(flute))) + '</text>' +
-        '<text x="' + W / 2 + '" y="' + (H - 2) + '" text-anchor="middle" class="tpd sub">' + (n2(t.stick) > 0 ? '돌출 ' + esc(uf(C.r3(t.stick))) : '돌출 미입력') + (n2(t.holderDia) > 0 ? ' · 홀더 Ø' + esc(uf(C.r3(t.holderDia))) : '') + '</text>';
+      dim += '<text x="' + W / 2 + '" y="' + (H - 13) + '" text-anchor="middle" class="tpd">Ø' + (n2(t.dia) ? esc(uf(C.r3(+t.dia))) : '?') + ' · 날장 ' + (n2(t.flute) ? esc(uf(C.r3(+t.flute))) : '?') + '</text>' +
+        '<text x="' + W / 2 + '" y="' + (H - 2) + '" text-anchor="middle" class="tpd sub">' + (n2(t.stick) > 0 ? '돌출 ' + esc(uf(C.r3(+t.stick))) + (n2(t.stick) <= flute ? ' (날장보다 짧음)' : '') : '돌출 미입력') + (n2(t.holderDia) > 0 ? ' · 홀더 Ø' + esc(uf(C.r3(t.holderDia))) : '') + '</text>';
     }
     return '<svg class="tprev' + (big ? ' big' : '') + '" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(C.TOOL_TYPES[t.type] || t.type) + ' 미리 보기">' + holder + shank +
       '<path d="' + cut + '" fill="' + col + '" stroke="var(--tp-line,#55606c)" stroke-width="1" stroke-linejoin="round"/>' + deco + dim + '</svg>';
@@ -2736,7 +2757,7 @@
     if (!DB.machines.find(m => m.id === P.machineId)) P.machineId = DB.machines[0].id;
     regenSpecs(); // 다른 프로젝트에서 장비·공구가 바뀌었을 수 있음
     S.undo = []; S.redo = []; S.sel = { kind: 'stock', gid: null, hid: null }; S.view.fitted = false; S.pathStep = 0;
-    S.nc.edited = false; S.nc.editText = ''; S.nc.editVerify = null; S.sim.sig = ''; S.sim.stockSig = '';
+    S.nc.edited = false; S.nc.editing = false; S.nc.editText = ''; S.nc.editVerify = null; S.sim.sig = ''; S.sim.stockSig = ''; S.ncLine = 0; S.ncPick = 0; S.ncScroll = 0;
     saveDB(true); renderAll();
   }
   function exportProject() {
@@ -3133,8 +3154,9 @@
       const tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select' || !!(e.target.closest && e.target.closest('#ncView') && e.key !== ' '); // [V0.9 검토] G코드 보기에 포커스가 있을 때 Delete·Ctrl+D 가 가공 목록에 작용하지 않게 (Space 재생은 유지)
       // 가운데 창이 떠 있으면 편집 단축키를 막음. 오른쪽 패널 화면(장비·공구 등)이 떠 있을 때는 포커스가 왼쪽 목록·가운데 화면에 있을 때만 허용 (공구 삭제로 착각하지 않게)
       const dlg = document.querySelector('dialog[open]:not(.docked)') || (dockMode() === 'page' && !(e.target.closest && e.target.closest('#left, #view')) ? $('#dlg') : null);
-      if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
-      else if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+      const modal = document.querySelector('dialog[open]:not(.docked)'); // [V0.11 검토] 가운데 창(NC 저장 등)이 떠 있는 동안에는 되돌리기 금지 — 창이 잡아 둔 NC 와 프로젝트가 달라지지 않게
+      if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); if (!modal) undo(); }
+      else if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); if (!modal) redo(); }
       else if (!typing && !dlg && (e.key === 'Delete' || e.key === 'Backspace') && S.sel.hid && S.vmode === '2d' && !e.target.closest('#tree')) { e.preventDefault(); deleteSelectedHole(); }
       // [V0.5] 작업 목록 편집 단축키 (입력 칸·대화상자 밖)
       else if (!typing && !dlg && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !(window.getSelection && String(window.getSelection()))) {

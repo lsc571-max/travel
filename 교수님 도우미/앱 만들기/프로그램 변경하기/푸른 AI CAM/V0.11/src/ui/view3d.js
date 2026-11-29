@@ -345,7 +345,8 @@
       }
       if (t >= total) { t = total; playing = false; if (hooks.onState) hooks.onState('end'); }
       advanceTo(t);
-      if (spinOn && dt > 0) {
+      if (!playing && spinW) { spinW = 0; if (blurMat) blurMat.opacity = 0; render(); } // [V0.11 검토] 끝에서 멈출 때도 회전·잔상 0 (일시정지와 같게)
+      if (spinOn && dt > 0 && playing) {
         const d = Math.min(dt, 0.1), tg = playing || t < total ? spinTarget() : 0;
         spinW += (tg - spinW) * Math.min(1, d * 5); if (Math.abs(spinW) < 0.02 && !tg) spinW = 0;
         spinAng = (spinAng + d * spinW * 2 * Math.PI) % (2 * Math.PI);

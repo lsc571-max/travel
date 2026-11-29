@@ -26,7 +26,7 @@
     const { w, h } = canvasSize(); if (!w || !h) return;
     const sw = Math.max(x1 - x0, 1), sh = Math.max(y1 - y0, 1);
     // [V0.11] 단면도가 켜져 있으면 그 자리(가로 = 아래 띠, 세로 = 오른쪽 옆 창)를 비워 두고 맞춤 — 단면이 평면도를 가리지 않음
-    const sec = S.sec && S.sec.on, padR = sec && S.sec.dir === 'v' ? secW(w) : 0, padB = sec && S.sec.dir !== 'v' ? secH(h) : 0;
+    const sec = S.sec && S.sec.on, padR = sec && S.sec.dir === 'v' && w >= 460 ? secW(w) : 0, padB = sec && S.sec.dir !== 'v' && h >= 380 ? secH(h) : 0; // 화면이 좁거나 낮으면 비우지 않음(평면도가 너무 작아짐) — 단면이 평면도 위에 겹침
     S.view.scale = Math.max(0.05, Math.min((w - padR - 60) / sw, (h - padB - 60) / sh));
     S.view.cx = (x0 + x1) / 2 + padR / 2 / S.view.scale; S.view.cy = (y0 + y1) / 2 - padB / 2 / S.view.scale; S.view.fitted = true;
   }
@@ -186,7 +186,7 @@
     // [V0.5] 단면선
     if (S.sec && S.sec.on) {
       x.save(); x.strokeStyle = cssVar('--info'); x.lineWidth = 1.5; x.setLineDash([10, 4, 2, 4]); x.beginPath();
-      if (S.sec.dir === 'v') { const sx = w2s(S.sec.x, 0)[0]; x.moveTo(sx, 0); x.lineTo(sx, h); x.stroke(); x.restore(); x.fillStyle = cssVar('--info'); x.font = '600 12px ' + cssVar('--font'); x.fillText('단면 B–B  X' + uf(S.sec.x) + '  (선을 끌어 이동)', sx + 8, 16); } // [V0.9] 세로 단면
+      if (S.sec.dir === 'v') { const sx = w2s(S.sec.x, 0)[0]; x.moveTo(sx, 0); x.lineTo(sx, h); x.stroke(); x.restore(); x.fillStyle = cssVar('--info'); x.font = '600 12px ' + cssVar('--font'); const lb = '단면 B–B  X' + uf(S.sec.x) + '  (선을 끌어 이동)', lw = x.measureText(lb).width, lim = w - secW(w); x.fillText(lb, sx + 8 + lw > lim - 4 ? Math.max(4, sx - 8 - lw) : sx + 8, 16); } // 옆 창에 가리면 선 왼쪽에 // [V0.9] 세로 단면
       else { const sy = w2s(0, S.sec.y)[1]; x.moveTo(0, sy); x.lineTo(w, sy); x.stroke(); x.restore(); x.fillStyle = cssVar('--info'); x.font = '600 12px ' + cssVar('--font'); x.fillText('단면 A–A  Y' + uf(S.sec.y) + '  (선을 끌어 이동)', 8, sy - 6); }
     }
     // NC 해석 결과 오버레이 (독립 검증기의 해석 결과)
@@ -205,8 +205,9 @@
     if (S.sec && S.sec.on) drawSection(x, w, h);
     // 축척 막대
     let bar = 10; while (bar * sc < 60) bar *= (String(bar).startsWith('2') ? 2.5 : 2); while (bar * sc > 160) bar /= 2;
-    x.strokeStyle = cssVar('--text'); x.lineWidth = 2; x.beginPath(); x.moveTo(w - 20 - bar * sc, h - 14); x.lineTo(w - 20, h - 14); x.stroke();
-    x.fillStyle = cssVar('--text'); x.font = '11px ' + cssVar('--font'); x.fillText(C.r3(bar) + ' mm', w - 20 - bar * sc, h - 20);
+    const bx = w - 20 - (S.sec && S.sec.on && S.sec.dir === 'v' ? secW(w) : 0), by = h - 14 - (S.sec && S.sec.on && S.sec.dir !== 'v' ? secH(h) : 0); // 단면 자리(옆 창·아래 띠) 밖에
+    x.strokeStyle = cssVar('--text'); x.lineWidth = 2; x.beginPath(); x.moveTo(bx - bar * sc, by); x.lineTo(bx, by); x.stroke();
+    x.fillStyle = cssVar('--text'); x.font = '11px ' + cssVar('--font'); x.fillText(C.r3(bar) + ' mm', bx - bar * sc, by - 6);
   }
   // [V0.5] 선택 위치의 크기 손잡이 (월드 좌표): 사각 = 오른쪽(가로)·위(세로)·오른쪽 위(둘 다), 원·다각 = 오른쪽(지름)
   function handlesOf() {
@@ -217,15 +218,16 @@
     return [{ id: 'd', x: h.x + sp.dia / 2, y: h.y, g, h, sp }];
   }
   // [V0.5] 단면도: 가공 결과(높이맵 시뮬레이션)를 단면선 Y 에서 잘라 아래 띠에 그림 (가로 축척은 2D 와 같음)
-  let secCache = { key: '', sim: null };
+  let secCache = { key: '', text: null, sim: null };
   function secSim() {
     const vr = S.nc.edited ? S.nc.editVerify : S.nc.verify;
     if (!vr || !vr.motions) return null;
-    const key = (S.nc.edited ? S.nc.editText : S.nc.text).length + '|' + vr.motions.length + '|' + JSON.stringify(P.stock);
-    if (secCache.key !== key) {
+    // [V0.11 검토] 글 '길이'가 아니라 글 전체로 비교 (자릿수가 같은 변경 — X26 → X36 — 에서 옛 단면이 남던 문제), 공구도 포함
+    const text = S.nc.edited ? S.nc.editText : S.nc.text, key = vr.motions.length + '|' + JSON.stringify(P.stock) + '|' + JSON.stringify(machine().tools);
+    if (secCache.key !== key || secCache.text !== text) {
       const sim = C.SIM.createSim(P.stock, { maxCells: 160000 }), tm = C.toolMap(machine());
       vr.motions.forEach(mv => { const t = tm.get(mv.t); if (t) C.SIM.cutMotion(sim, mv, t); });
-      secCache = { key, sim };
+      secCache = { key, text, sim };
     }
     return secCache.sim;
   }

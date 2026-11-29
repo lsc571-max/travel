@@ -1409,6 +1409,116 @@ function serve() {
     await cz.close();
   }
 
+  // ===================== [V0.11 검토] 독립 검증 지적 사항의 수정 확인 =====================
+  {
+    const cq = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const pq = await cq.newPage(); const eq = []; pq.on('pageerror', e => eq.push(e.message)); pq.on('console', m => { if (m.type() === 'error') eq.push(m.text()); }); pq.on('dialog', d => d.accept());
+    await pq.goto('file://' + HTML); await sleep(500); await nolock(pq);
+    const Q = (fn, a) => pq.evaluate(fn, a);
+    await pq.click('#btnProjects'); await sleep(250); await pq.click('#btnSample'); await sleep(600);
+    const nc0 = await Q(() => window.__PCAM_UI__.S.nc.text);
+    await Q(() => { window.__clip = null; try { navigator.clipboard.writeText = t => { window.__clip = t; return Promise.resolve(); }; } catch (e) { /* 읽기 전용 환경 */ } const ex = document.execCommand.bind(document); document.execCommand = c => { if (c === 'copy') { const a = document.activeElement; window.__clip = a && 'value' in a ? a.value : String(getSelection()); return true; } return ex(c); }; });
+    // --- [중대 3] 2D 단면도: 글 길이가 같은 변경(X15 → X25)에도 단면이 새로 그려짐 ---
+    await pq.click('#vtools button:has-text("단면도")'); await sleep(300);
+    const secPix = () => Q(() => { const u = window.__PCAM_UI__, cv = document.querySelector('#view canvas') || document.querySelector('canvas'), r = cv.getBoundingClientRect(), st = u.P.stock; u.S.sec.y = 15; u.G.draw();
+      const bh = Math.max(110, Math.min(220, r.height * 0.3)), top = r.height - bh, vs = Math.min((bh - 40) / st.sz, u.S.view.scale * 4), y = top + 22 + (st.sz / 2) * vs;
+      const px = wx => { const sx = u.G.w2s(wx, 0)[0], d = cv.getContext('2d').getImageData(Math.round(sx * cv.width / r.width), Math.round(y * cv.height / r.height), 1, 1).data; return d[0] + ',' + d[1] + ',' + d[2]; };
+      return { a: px(15), b: px(25), len: u.S.nc.text.length }; });
+    const nearQ = (a, b) => { const x = a.split(',').map(Number), y = b.split(',').map(Number); return x.every((v, i) => Math.abs(v - y[i]) <= 3); };
+    const x1 = await secPix();
+    await Q(() => { const u = window.__PCAM_UI__; u.mutate(() => { const g = u.P.groups.find(g => g.holes.some(h => h.x === 15 && h.y === 15)); g.holes.find(h => h.x === 15 && h.y === 15).x = 25; }); }); await sleep(400);
+    const x2 = await secPix();
+    ok('[V0.11 검토] 2D 단면도가 옛 모양으로 남지 않음: 구멍을 X15 → X25 로 옮기면(글 길이는 같음) 단면의 구멍도 X25 로', !nearQ(x1.a, x1.b) && nearQ(x2.a, x1.b) && nearQ(x2.b, x1.a) && x1.len === x2.len, JSON.stringify([x1, x2]));
+    await Q(() => { const u = window.__PCAM_UI__; u.mutate(() => { const g = u.P.groups.find(g => g.holes.some(h => h.x === 25 && h.y === 15)); g.holes.find(h => h.x === 25 && h.y === 15).x = 15; }); }); await sleep(300);
+    await pq.click('#vtools button:has-text("단면도")'); await sleep(200);
+    // --- [보통 8] 줄을 고른 뒤 NC 가 새로 만들어지면 옛 줄 표시를 지움 ---
+    await pq.click('#railCode'); await sleep(300);
+    await pq.click('#ncView .ncl[data-ln="180"]'); await sleep(1600);
+    const r0 = await Q(() => ({ cur: !!document.querySelector('#ncView .ncl.cur'), t: window.__PCAM_UI__.V3.time() }));
+    await Q(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.stock.sz = 22; }); }); await sleep(900);
+    const r1 = await Q(() => { const u = window.__PCAM_UI__, c = document.querySelector('#ncView .ncl.cur'); return { cur: c ? +c.dataset.ln : 0, pick: u.S.ncPick, t: u.V3.time(), hud: +((document.querySelector('#hudTool').textContent.match(/G코드 (\d+)행/) || [])[1] || 0) }; });
+    ok('[V0.11 검토] NC 가 새로 만들어지면 전에 고른 줄(180) 표시가 남지 않음 — 3D(처음)와 G코드 줄 표시가 어긋나지 않음', r0.cur && r0.t > 100 && r1.pick === 0 && r1.cur !== 180 && r1.t === 0 && (r1.cur === 0 || r1.cur === r1.hud), JSON.stringify([r0, r1]));
+    await Q(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.stock.sz = 20; }); }); await sleep(600);
+    // --- [보통 5] 줄 표시 띠가 뒤쪽 줄에서도 어긋나지 않음 ---
+    await pq.click('#btnEdit'); await sleep(500);
+    const bar = await Q(() => { const u = window.__PCAM_UI__, ta = document.querySelector('#ncText'), n = ta.value.split('\n').length, ln = n - 5; let pos = 0; const ls = ta.value.split('\n'); for (let i = 0; i < ln - 1; i++) pos += ls[i].length + 1; ta.focus(); ta.setSelectionRange(pos, pos); ta.scrollTop = 1e6; ta.dispatchEvent(new Event('scroll')); ta.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown', bubbles: true }));
+      const row = document.querySelectorAll('#ncHi .el')[ln - 1].getBoundingClientRect(), b = document.querySelector('#ncCurBar').getBoundingClientRect(); return { ln, n, d: Math.round((b.top - row.top) * 100) / 100, dh: Math.round((b.height - row.height) * 100) / 100, ncLine: u.S.ncLine }; });
+    ok('[V0.11 검토] 수정 화면의 줄 표시 띠가 끝쪽 줄(331행)에서도 그 줄에 정확히 놓임 (1px 이내)', bar.ncLine === bar.ln && Math.abs(bar.d) <= 1 && Math.abs(bar.dh) <= 1, JSON.stringify(bar));
+    // --- [보통 6] 바뀐 줄만 다시 그려도 전체를 다시 그린 것과 같음 ---
+    const inc = await Q(async () => { const u = window.__PCAM_UI__, ta = document.querySelector('#ncText'), raf = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const set = async v => { ta.value = v; ta.dispatchEvent(new Event('input', { bubbles: true })); await raf(); };
+      let L = ta.value.split('\n');
+      L.splice(100, 0, '(ADDED 1)', 'G00 X1. Y2.', '(ADDED 3)'); await set(L.join('\n'));
+      L.splice(200, 2); await set(L.join('\n'));
+      const k = L.findIndex(l => /^\(OP3 /.test(l)); L[k] = L[k].replace('(OP3 ', '(OPX '); await set(L.join('\n')); // 공정 주석을 망가뜨림 → 아래 줄들의 바탕색이 앞 공정 색으로
+      L[5] = L[5] + ' '; L[L.length - 2] = L[L.length - 2] + ' '; await set(L.join('\n'));
+      const snap = () => [...document.querySelectorAll('#ncHi .el')].map(r => r.className + '|' + r.textContent).join('\n');
+      const a = snap(), rows = document.querySelectorAll('#ncHi .el').length, same = [...document.querySelectorAll('#ncHi .el')].every((r, i) => r.textContent.replace(/T\d\d 공구 교환$/, '') === L[i]);
+      u.renderAll(); await raf(); const b = snap();
+      return { rows, lines: L.length, same, full: a === b, tintChanged: /tn\d/.test(a) }; });
+    ok('[V0.11 검토] 수정 화면 색칠: 줄 넣기·지우기·공정 주석 바꾸기 뒤에도 "바뀐 줄만 다시 그린 결과" = "전체를 다시 그린 결과", 글자도 글상자와 같음', inc.rows === inc.lines && inc.same && inc.full, JSON.stringify(inc));
+    await pq.click('#bottomBody button:has-text("다시 생성")'); await sleep(400);
+    // --- [보통 7] 맨 위에 빈 줄을 넣어도 글상자와 상태·색칠이 한 줄 어긋나지 않음 ---
+    await pq.click('#btnEdit'); await sleep(400);
+    await Q(() => { const ta = document.querySelector('#ncText'); ta.value = '\n' + ta.value; ta.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(200);
+    await pq.click('#bottomBody button:has-text("수정본 재검증")'); await sleep(600);
+    const nl = await Q(() => { const u = window.__PCAM_UI__, ta = document.querySelector('#ncText'); return { ta: ta.value.split('\n').length, st: u.S.nc.editText.split('\n').length, hi: document.querySelectorAll('#ncHi .el').length, first: JSON.stringify(ta.value.slice(0, 3)), eq: ta.value === u.S.nc.editText }; });
+    ok('[V0.11 검토] 맨 위에 빈 줄을 넣고 재검증해도 글상자 = 검증한 글 = 색칠한 판 (줄 수·내용 같음)', nl.eq && nl.ta === nl.st && nl.hi === nl.st && nl.first === JSON.stringify('\n%\n'), JSON.stringify(nl));
+    await pq.click('#bottomBody button:has-text("다시 생성")'); await sleep(400);
+    // --- [중대 1] 통과한 수정본을 다시 고치면 옛 시뮬레이션을 내림 · [경미 12] 재검증 전에는 '검증 통과'라고 하지 않음 ---
+    await Q(() => window.__PCAM_UI__.setVMode('3d')); await sleep(1200);
+    await pq.click('#btnEdit'); await sleep(400);
+    await Q(() => { const ta = document.querySelector('#ncText'); ta.value = ta.value.replace('(MACHINE:', '(EDIT A)\n(MACHINE:'); ta.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(200);
+    const m0 = await Q(() => ({ sim: window.__PCAM_UI__.S.sim.motions.length, sb: document.querySelector('#status').textContent }));
+    await pq.click('#btnEditDone'); await sleep(800);
+    const m1 = await Q(() => ({ sim: window.__PCAM_UI__.S.sim.motions.length, ok: window.__PCAM_UI__.downloadState().ok, sb: document.querySelector('#status').textContent }));
+    await pq.click('#btnEditAgain'); await sleep(400);
+    await Q(() => { const ta = document.querySelector('#ncText'); ta.value = ta.value.replace('(EDIT A)', '(EDIT B)'); ta.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(400);
+    const m2 = await Q(() => { const u = window.__PCAM_UI__; return { sim: u.S.sim.motions.length, ok: u.downloadState().ok, hud: document.querySelector('#hud3') ? document.querySelector('#hud3').textContent : '', sb: document.querySelector('#status').textContent, est: !!u.S.est }; });
+    ok('[V0.11 검토] 재검증을 통과한 수정본을 다시 고치면 그 순간 3D 시뮬레이션을 내림 ("재검증 후 시뮬레이션") — 검증 안 된 글의 옛 시뮬레이션이 남지 않음', m0.sim === 0 && m1.sim > 0 && m1.ok && m2.sim === 0 && !m2.ok && /재검증 후 시뮬레이션/.test(m2.hud) && !m2.est, JSON.stringify([m0.sim, m1.sim, m2]));
+    ok('[V0.11 검토] 고친 G코드가 재검증 전이면 아래 상태 줄이 "검증 통과"가 아니라 "재검증 필요" (통과 뒤에는 다시 검증 통과)', /재검증 필요/.test(m0.sb) && !/검증 통과/.test(m0.sb) && /검증 통과|경고/.test(m1.sb) && /재검증 필요/.test(m2.sb), JSON.stringify([m0.sb, m1.sb, m2.sb]));
+    await pq.click('#btnEditDone'); await sleep(800);
+    // --- [중대 4] 수정본 복사에도 저장 파일과 같은 표시 ---
+    await Q(() => { window.__clip = null; }); await pq.click('#bottomBody button:has-text("전체 복사")'); await sleep(300);
+    const cp = await Q(() => ({ clip: window.__clip || '', edit: window.__PCAM_UI__.S.nc.editText }));
+    ok('[V0.11 검토] 고친 G코드를 [전체 복사]하면 저장 파일과 같은 표시가 들어감 (USER EDITED · TEST · 고친 글 기준 해시), 본문은 검증한 글 그대로', /\(USER EDITED - REVERIFIED/.test(cp.clip) && /\(\*\*\* TEST ONLY/.test(cp.clip) && /\(NC HASH [0-9A-F]+ - USER EDITED\)/.test(cp.clip) && cp.clip.includes('(EDIT B)') && cp.edit.split('\n').filter(l => !/^\(NC HASH /.test(l)).every(l => cp.clip.includes(l)), cp.clip.slice(0, 300));
+    // --- [중대 2] 저장 창이 떠 있는 동안 되돌리기 금지 + 저장 직전 재확인 ---
+    await pq.click('#bottomBody button:has-text("다시 생성")'); await sleep(400);
+    await Q(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.stock.sz = 30; }); }); await sleep(600);
+    await pq.click('#bottomBody button:has-text("NC 저장")'); await pq.waitForSelector('#dlg[open] #ncFileName');
+    await pq.keyboard.press('Control+z'); await sleep(400);
+    const z1 = await Q(() => ({ sz: window.__PCAM_UI__.P.stock.sz, open: !!document.querySelector('#dlg[open] #ncFileName') }));
+    ok('[V0.11 검토] [NC 저장] 창이 떠 있는 동안 Ctrl+Z 는 프로젝트를 되돌리지 않음 (창이 잡아 둔 NC 와 달라지지 않게)', z1.sz === 30 && z1.open, JSON.stringify(z1));
+    // 창을 연 채 (다른 경로로) 프로젝트가 바뀐 경우: 저장을 눌러도 저장하지 않음
+    await Q(() => { const u = window.__PCAM_UI__; u.P.stock.sz = 20; u.renderAll(); }); await sleep(300);
+    let got = null; const onDl = d => { got = d; }; pq.on('download', onDl);
+    if (await pq.locator('#dlg[open] .ncChk').count()) { for (const c of await pq.locator('#dlg[open] .ncChk').all()) await c.check(); await pq.click('#dlg[open] button:has-text("저장"):not(:has-text("나눠"))'); await sleep(700); }
+    const z2 = await Q(() => ({ open: !!document.querySelector('#dlg[open] #ncFileName'), toast: (document.querySelector('.toast') || {}).textContent || '' }));
+    pq.off('download', onDl);
+    ok('[V0.11 검토] 저장 창을 연 뒤 프로젝트가 바뀌었으면 [저장]을 눌러도 저장하지 않고 다시 누르라고 안내', got === null && !z2.open, JSON.stringify(z2));
+    // --- [경미 10] 고른 공정만 재생이 끝에서 멈추면 회전도 0 ---
+    await Q(() => window.__PCAM_UI__.setVMode('3d')); await sleep(800);
+    if (!(await pq.locator('.ncfilter .chip[data-op="5"]').count())) { await pq.click('#railCode'); await sleep(300); }
+    await pq.click('.ncfilter .chip[data-op="5"]'); await sleep(500);
+    const sp2 = await Q(async () => { const u = window.__PCAM_UI__, v = u.V3, wait = ms => new Promise(r => setTimeout(r, ms)), rs = v.ranges(); v.setSpeed(25); v.seek(rs[0][0]); v.play(); let w = 0; for (let i = 0; i < 80 && v.isPlaying(); i++) { await wait(100); if (v.isPlaying()) w = Math.min(w, v.spinSpeed()); } await wait(300); return { playing: v.isPlaying(), wEnd: v.spinSpeed(), wPlay: w, t: v.time(), end: rs[rs.length - 1][1] }; });
+    ok('[V0.11 검토] 고른 공정만 재생: 범위 끝에서 멈추면 공구 회전도 0', !sp2.playing && sp2.wEnd === 0 && Math.abs(sp2.t - sp2.end) < 0.01, JSON.stringify(sp2));
+    await pq.click('.ncfilter .chip:has-text("전체")'); await sleep(300);
+    // --- [경미 11] 공구 그림 아래 글자는 넣은 값 (그리기용 대체값을 적지 않음) ---
+    await pq.click('#btnTools'); await sleep(350); await pq.click('.tabs3 button:has-text("공구 ")'); await sleep(300);
+    await pq.locator('.drow.tool').first().click(); await sleep(300);
+    await Q(() => { const el = document.querySelector('.tdetail [data-tp="flute"]'); el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(150);
+    const tv = await Q(() => document.querySelector('.tdetail .tprevbox svg').textContent);
+    ok('[V0.11 검토] 공구 그림 아래 글자: 날장을 0 으로 치면 대체값(직경×2)이 아니라 "날장 ?" 로 표시', /날장 \?/.test(tv), tv);
+    await pq.keyboard.press('Escape'); await sleep(200);
+    // --- [보통 9] 화면이 낮으면 단면도 자리를 비우지 않음 (평면도가 점으로 줄지 않게) ---
+    await pq.setViewportSize({ width: 780, height: 390 }); await sleep(500);
+    await Q(() => window.__PCAM_UI__.setVMode('2d')); await sleep(400);
+    const lw = await Q(() => { const u = window.__PCAM_UI__, st = u.P.stock; u.S.view.fitted = false; u.G.draw(); const a = u.G.w2s(0, 0), b = u.G.w2s(st.sx, st.sy), w0 = Math.abs(b[0] - a[0]); u.S.sec.on = true; u.S.sec.dir = 'h'; u.S.view.fitted = false; u.G.draw(); const c = u.G.w2s(0, 0), d = u.G.w2s(st.sx, st.sy), w1 = Math.abs(d[0] - c[0]); u.S.sec.on = false; u.S.view.fitted = false; u.G.draw(); return { w0, w1 }; });
+    ok('[V0.11 검토] 낮은 화면(780×390)에서 가로 단면도를 켜도 평면도 크기가 그대로 (점으로 줄어들지 않음)', lw.w0 > 60 && Math.abs(lw.w1 - lw.w0) < 1, JSON.stringify(lw));
+    ok('[V0.11 검토] 화면 오류 없음', eq.length === 0, eq.slice(0, 5).join('|'));
+    await cq.close();
+  }
+
   await browser.close();
   const fail = results.filter(r => !r.ok);
   console.log('\n결과: ' + (results.length - fail.length) + ' / ' + results.length + ' 통과');
