@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="푸른 AI CAM - 소규모 기계가공 업체용 FANUC 3축 머시닝센터 구멍·탭·포켓 가공 CAM (무설치·오프라인 웹앱, 3D 가공 시뮬레이션)">
+<meta name="theme-color" content="#0b6e79">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>푸른 AI CAM</title>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-stock" viewBox="0 0 24 24"><path d="M12 4l9 4.5-9 4.5-9-4.5z" fill="currentColor" opacity=".3"/><path d="M12 4l9 4.5v6.5L12 19.5 3 15V8.5zM3 8.5l9 4.5 9-4.5M12 13v6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-drill" viewBox="0 0 24 24"><path d="M2 11h7v7l3 2.5 3-2.5v-7h7v11H2z" fill="currentColor" opacity=".28"/><path d="M2 11h6M16 11h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 1.5h6v4l-6 3zM9 10.5l6-3v4l-6 3zM9 16.5l6-3v4l-3 2.5-3-2.5z" fill="currentColor"/></symbol>
+    <symbol id="i-tap" viewBox="0 0 24 24"><path d="M2 10h5.5v12H2zM16.5 10H22v12h-5.5z" fill="currentColor" opacity=".28"/><path d="M2 10h3.5M18.5 10H22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M10 1.5h4v5l3 2-3 2 3 2-3 2 3 2-3 2-1 1.5h-2l-1-1.5-3-2 3-2-3-2 3-2-3-2 3-2z" fill="currentColor" stroke="currentColor" stroke-width=".8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pocket" viewBox="0 0 24 24"><path d="M2 9h3v7h14V9h3v13H2z" fill="currentColor" opacity=".28"/><path d="M2 9h3v7h14V9h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M11.5 1.5h5V5l-5 2.5zM11.5 9.5l5-2.5v8h-5z" fill="currentColor"/></symbol>
+    <symbol id="i-custom" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5" fill="currentColor"/><path d="M2.8 9.8h4.4v4.4H2.8zM5 15.2l2.8 2.8L5 20.8 2.2 18z" fill="currentColor"/><path d="M11 6h10M11 12h10M11 18h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-nc" viewBox="0 0 24 24"><path d="M8.5 11V3h7.5l4.5 4.5V21h-7.5M16 3v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M12 8h1.5M12.5 12h5M15 16.5h2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="7" cy="17" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 11.5v11M1.5 17h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M7 17v-3.8A3.8 3.8 0 0 1 10.8 17zM7 17v3.8A3.8 3.8 0 0 1 3.2 17z" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.6v14.8a1.1 1.1 0 0 0 1.7.9l11.5-7.4a1.1 1.1 0 0 0 0-1.8L8.7 3.7A1.1 1.1 0 0 0 7 4.6z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5L9 12l10 7z" fill="currentColor"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5l10 7-10 7z" fill="currentColor"/></symbol>
+    <symbol id="i-end" viewBox="0 0 24 24"><path d="M4 5l8 7-8 7zM12 5l8 7-8 7z" fill="currentColor"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v11.5M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M18.97,10.21 L21.67,10.41 L21.67,13.59 L18.97,13.79 L18.20,15.67 L19.96,17.71 L17.71,19.96 L15.67,18.20 L13.79,18.97 L13.59,21.67 L10.41,21.67 L10.21,18.97 L8.33,18.20 L6.29,19.96 L4.04,17.71 L5.80,15.67 L5.03,13.79 L2.33,13.59 L2.33,10.41 L5.03,10.21 L5.80,8.33 L4.04,6.29 L6.29,4.04 L8.33,5.80 L10.21,5.03 L10.41,2.33 L13.59,2.33 L13.79,5.03 L15.67,5.80 L17.71,4.04 L19.96,6.29 L18.20,8.33 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,-3)"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,-3)"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M10 3h4v4h-4z M11 7h2v9l-1 4-1-4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M11 10l2 1.5M11 13l2 1.5" stroke="currentColor" stroke-width="1.3"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-contour" viewBox="0 0 24 24"><rect x="7" y="7.5" width="10" height="10" rx="2" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="2"/><path d="M13 3H6.500A3.5 3.5 0 0 0 3 6.500v12A3.5 3.5 0 0 0 6.5 22h11a3.5 3.5 0 0 0 3.5-3.500V10.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2.8 2.4" stroke-linecap="round"/><circle cx="19" cy="5" r="3.4" fill="currentColor"/></symbol>
+    <symbol id="i-face" viewBox="0 0 24 24"><path d="M2 13h15V9.5h5V22H2z" fill="currentColor" opacity=".28"/><path d="M7.5 1.5h4v7H16a1 1 0 0 1 1 1V13H2V9.5a1 1 0 0 1 1-1h4.5z" fill="currentColor"/><path d="M14.5 4.5h7m-2.5-2.5l2.5 2.5-2.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chamfer" viewBox="0 0 24 24"><path d="M2 22V11h8l5 5v6z" fill="currentColor" opacity=".28"/><path d="M2 11h8M15 16v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M10 11l5 5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M16 1.5h4V6h2v5l-4 4-4-4V6h2z" fill="currentColor"/></symbol>
+    <symbol id="i-dxf" viewBox="0 0 24 24"><path d="M3.5 3h8l5 5v13h-13zM11.5 3v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6.5 18v-6l6 6z" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M20.5 10v9m-2.8-3l2.8 3.2 2.8-3.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-panelL" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 4v16" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-panelR" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 4v16" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-ream" viewBox="0 0 24 24"><path d="M2 11h6v11H2zM16 11h6v11h-6z" fill="currentColor" opacity=".28"/><path d="M2 11h4.5M17.5 11H22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M10.5 1.5h3V6h-3zM8 6h2.2v14.5L8 19zM11.2 6h1.6v15.5h-1.6zM13.8 6H16v13l-2.2 1.5z" fill="currentColor"/><path d="M19.5.5l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1z" fill="currentColor"/></symbol>
+    <symbol id="i-bore" viewBox="0 0 24 24"><path d="M2 9.5h3v6.5h3.5v6H2zM22 9.5h-3v6.5h-3.5v6H22z" fill="currentColor" opacity=".28"/><path d="M2 9.5h2M20 9.5h2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7.5 1.5h9v4H14v6.5l5 4-5 1.5h-4v-12H7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="2"/><path d="M9.1 9.4a3 3 0 1 1 4.6 2.5c-1 .7-1.7 1.3-1.7 2.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 10v5M12 17.5v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-r-props" viewBox="0 0 24 24"><rect x="3" y="6" width="15" height="15" rx="2" fill="currentColor" opacity=".28"/><path d="M10.5 6H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5.5M6.5 17.5h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.3 15.7l.8-3.8L18 3a.6.6 0 0 1 .8 0L21 5.2a.6.6 0 0 1 0 .8l-8.9 8.9z" fill="currentColor"/></symbol>
+    <symbol id="i-r-check" viewBox="0 0 24 24"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.2 12l2.8 2.8 5-5.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-r-code" viewBox="0 0 24 24"><path d="M5.5 2.5H14l5.5 5.5v12a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 20V4a1.5 1.5 0 0 1 1.5-1.5z" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 2.5V8h5.5z" fill="currentColor"/><path d="M9.9 11.6l-2.6 2.9 2.6 2.9M14.1 11.6l2.6 2.9-2.6 2.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-r-proj" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2.2 2.4H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 9.8V7a2 2 0 0 1 2-2h4l2.2 2.4H19a2 2 0 0 1 2 2v.4z" fill="currentColor"/></symbol>
+    <symbol id="i-r-tools" viewBox="0 0 24 24"><path d="M11 18h10v3.5H11z" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4.5 2.5H17a2 2 0 0 1 2 2v5h-1.5V12h-1.7v2.6l-1.5 1.2-1.5-1.2V12h-1.7V9.5H8v13H3V4a1.5 1.5 0 0 1 1.5-1.5z" fill="currentColor"/></symbol>
+    <symbol id="i-r-sheet" viewBox="0 0 24 24"><path d="M7 7V2.5h10V7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 7h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2v-4H6v4H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="currentColor"/><path d="M6 12h12v10H6z" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 15.5h6M9 18.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-r-share" viewBox="0 0 24 24"><path d="M4 2.5h5a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 9 10.5H4A1.5 1.5 0 0 1 2.5 9V4A1.5 1.5 0 0 1 4 2.5zM15 2.5h5A1.5 1.5 0 0 1 21.5 4v5a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 13.5 9V4A1.5 1.5 0 0 1 15 2.5zM4 13.5h5a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 9 21.5H4A1.5 1.5 0 0 1 2.5 20v-5A1.5 1.5 0 0 1 4 13.5z" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="2"/><path d="M5.3 5.3h2.4v2.4H5.3zM16.3 5.3h2.4v2.4h-2.4zM5.3 16.3h2.4v2.4H5.3z" fill="currentColor"/><path d="M14.3 20.7l6.4-6.4M15.6 14h5.4v5.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-r-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="2"/><path d="M9 9.3a3.1 3.1 0 1 1 4.8 2.6c-1.1.7-1.8 1.4-1.8 2.7" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.7" r="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-r-set" viewBox="0 0 24 24"><path d="M10.02 4.87L10.35 2.14L13.65 2.14L13.98 4.87L15.64 5.56L17.81 3.86L20.14 6.19L18.44 8.36L19.13 10.02L21.86 10.35L21.86 13.65L19.13 13.98L18.44 15.64L20.14 17.81L17.81 20.14L15.64 18.44L13.98 19.13L13.65 21.86L10.35 21.86L10.02 19.13L8.36 18.44L6.19 20.14L3.86 17.81L5.56 15.64L4.87 13.98L2.14 13.65L2.14 10.35L4.87 10.02L5.56 8.36L3.86 6.19L6.19 3.86L8.36 5.56z" fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.1" fill="currentColor"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/><circle cx="19" cy="12" r="2.1" fill="currentColor"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H5a2 2 0 01-2-2v-4a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-2M7 14h10v6H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+<div id="app">
+  <!-- 머리글: 프로젝트·되돌리기·공구·설정·공유·NC 저장 -->
+  <header id="top">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><b>푸른 AI CAM</b><small id="verTag" class="ver"></small></div>
+    <input id="projName" class="projname" aria-label="프로젝트 이름" maxlength="60">
+    <div class="hspace"></div>
+    <div class="hgroup">
+      <button id="btnUndo" class="ibtn" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기"><svg><use href="#i-undo"/></svg></button>
+      <button id="btnRedo" class="ibtn" title="다시 하기 (Ctrl+Y)" aria-label="다시 하기"><svg><use href="#i-redo"/></svg></button>
+    </div>
+    <button id="btnTheme" hidden aria-hidden="true" tabindex="-1">밝게/어둡게</button>
+    <button id="btnMore" class="ibtn mmore" title="더보기" aria-label="더보기" aria-haspopup="menu"><svg><use href="#i-more"/></svg></button>
+    <button id="btnDownload" class="savebtn" title="NC 파일 저장"><svg><use href="#i-save"/></svg><span>NC 저장</span></button>
+  </header>
+
+  <!-- [V0.8] 오른쪽 끝 아이콘 줄: 누르면 오른쪽 패널에 그 화면이 뜬다 (가운데 2D·3D 는 계속 보임) -->
+  <nav id="rail" class="rail" aria-label="오른쪽 패널에 볼 화면 고르기">
+    <div class="rgroup">
+      <button id="railProps" class="rbtn" title="속성 — 고른 항목의 크기·깊이·위치"><svg><use href="#i-r-props"/></svg><span>속성</span></button>
+      <button id="railCheck" class="rbtn" title="검증 결과 — 오류·경고·확인할 내용"><svg><use href="#i-r-check"/></svg><span>검증</span><i id="railBadge" class="badge"></i></button>
+      <button id="railCode" class="rbtn" title="G코드 — 만들어진 NC 보기·고치기"><svg><use href="#i-r-code"/></svg><span>G코드</span><i id="railCodeDot" class="rdot" hidden title="손으로 고친 NC — 재검증 필요"></i></button>
+      <button id="btnSheet" class="rbtn" title="작업지시서(셋업시트) 보기·인쇄"><svg><use href="#i-r-sheet"/></svg><span>작업지시서</span></button>
+    </div>
+    <div class="rgroup">
+      <button id="btnProjects" class="rbtn" title="프로젝트 — 열기·새로 만들기·파일"><svg><use href="#i-r-proj"/></svg><span>프로젝트</span></button>
+      <button id="btnTools" class="rbtn" title="장비·공구 — 장비 설정, 공구 목록, 공정 묶음"><svg><use href="#i-r-tools"/></svg><span>장비·공구</span></button>
+    </div>
+    <div class="rspace"></div>
+    <div class="rgroup">
+      <button id="btnShare" class="rbtn" title="공유 — 링크·QR코드"><svg><use href="#i-r-share"/></svg><span>공유</span></button>
+      <button id="btnHelp" class="rbtn" title="도움말·용어집 (F1)"><svg><use href="#i-r-help"/></svg><span>도움말</span></button>
+      <button id="btnSettings" class="rbtn" title="설정"><svg><use href="#i-r-set"/></svg><span>설정</span></button>
+    </div>
+  </nav>
+
+  <!-- 왼쪽: 작업 목록 (소재 → 가공 → 출력) -->
+  <aside id="left" class="panel mpanel" aria-label="작업 목록">
+    <div id="tree" class="pbody tree"></div>
+  </aside>
+
+  <!-- 가운데: 2D 배치 / 3D 시뮬레이션 -->
+  <section id="view" class="panel mpanel" aria-label="화면">
+    <div class="vhead">
+      <div class="vtabs" role="tablist">
+        <button id="tab2d" role="tab" data-v="2d">2D<span class="lbl"> 배치</span></button>
+        <button id="tab3d" role="tab" data-v="3d">3D<span class="lbl"> 시뮬레이션</span></button>
+      </div>
+      <div class="vtools" id="vtools"></div>
+      <button id="togL" class="ibtn sm paneltog" title="작업 목록 숨기기/보이기" aria-label="작업 목록 숨기기/보이기"><svg><use href="#i-panelL"/></svg></button>
+      <button id="togSwap" class="ibtn sm paneltog" title="왼쪽·오른쪽 패널 자리 바꾸기" aria-label="왼쪽·오른쪽 패널 자리 바꾸기"><svg><use href="#i-swap"/></svg></button>
+      <button id="togR" class="ibtn sm paneltog" title="속성 패널 숨기기/보이기" aria-label="속성 패널 숨기기/보이기"><svg><use href="#i-panelR"/></svg></button>
+    </div>
+    <div class="canvasWrap" id="canvasWrap">
+      <canvas id="cv" aria-label="2D 배치 화면: 소재, 구멍·포켓 위치, 가공 순서" tabindex="0"></canvas>
+      <div id="cursorPos" class="cursorpos"></div>
+      <div id="viewHint" class="viewhint"></div>
+    </div>
+    <div class="v3wrap" id="v3wrap" hidden>
+      <div id="v3host" class="v3host"></div>
+      <div id="hud3" class="hud3"></div>
+      <div id="simbar" class="simbar"></div>
+    </div>
+  </section>
+
+  <!-- 오른쪽: 선택한 항목의 속성 -->
+  <aside id="right" class="panel mpanel" aria-label="속성·검증·도구 화면">
+    <div id="dockProps" class="dpage">
+      <div id="propHead" class="prophead"></div>
+      <div id="rightBody" class="pbody"></div>
+    </div>
+  </aside>
+
+  <!-- 아래: 검증 결과·G코드 서랍 -->
+  <section id="bottom" class="panel mpanel drawer" aria-label="검증 결과와 G코드">
+    <div class="dhead dkhead" id="drawerHead"><span class="tile dk" id="drawerIcon"></span><h2 id="drawerTitle">검증 결과</h2><button id="drawerClose2" class="ibtn sm" title="닫고 속성으로 돌아가기" aria-label="닫기"><svg><use href="#i-x"/></svg></button></div>
+    <nav class="tabs" id="bottomTabs" role="tablist">
+      <button data-tab="check" role="tab">검증 결과 <span id="chkBadge" class="badge"></span></button>
+      <button data-tab="code" role="tab">G코드</button>
+      <span class="tspace"></span>
+      <button id="drawerClose" class="ibtn sm" title="닫기" aria-label="닫기"><svg><use href="#i-x"/></svg></button>
+    </nav>
+    <div id="bottomBody" class="pbody"></div>
+  </section>
+
+  <!-- 상태 표시줄 -->
+  <footer id="status" class="statusbar" aria-live="polite"></footer>
+
+  <div class="split v" id="splitL" role="separator" aria-orientation="vertical" aria-label="작업 목록 폭 조절 (끌기, 더블클릭=기본)" tabindex="0"></div>
+  <div class="split v" id="splitR" role="separator" aria-orientation="vertical" aria-label="속성 패널 폭 조절 (끌기, 더블클릭=기본)" tabindex="0"></div>
+  <div class="split h" id="splitB" role="separator" aria-orientation="horizontal" aria-label="아래 서랍 높이 조절 (끌기, 더블클릭=기본)" tabindex="0"></div>
+
+  <nav id="mnav" aria-label="모바일 화면 전환">
+    <button data-m="left">작업</button>
+    <button data-m="view">화면</button>
+    <button data-m="right">속성</button>
+    <button data-m="bottom">검증·코드</button>
+  </nav>
+</div>
+
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+<dialog id="dlg2"><div id="dlg2Body"></div></dialog>
+<dialog id="lockDlg" class="lockdlg" aria-label="시작 비밀번호"></dialog>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+/*__QR__*/
+</script>
+<script>
+/*__THREE__*/
+</script>
+<script>
+/*__CLIPPER__*/
+</script>
+<script>
+/*__CORE__*/
+</script>
+<script>
+/*__UI__*/
+</script>
+</body>
+</html>
