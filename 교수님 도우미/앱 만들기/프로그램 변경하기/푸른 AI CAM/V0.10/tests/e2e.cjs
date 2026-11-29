@@ -1114,6 +1114,89 @@ function serve() {
     await c13.close();
   }
 
+  // ===================== [V0.10] 모따기 따라가기 · 가공 순서 자동 정리 · 이미 깎인 곳 빠르게 · 포켓 코너 파기 =====================
+  {
+    const cx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const px = await cx.newPage(); const ex = []; px.on('pageerror', e => ex.push(e.message)); px.on('console', m => { if (m.type() === 'error') ex.push(m.text()); }); px.on('dialog', d => d.accept());
+    await px.goto('file://' + HTML); await sleep(500); await nolock(px);
+    const X = (fn, a) => px.evaluate(fn, a);
+    await px.click('#btnProjects'); await sleep(250); await px.click('#btnSample'); await sleep(600);
+    // --- 모따기 따라가기
+    const f0 = await X(() => { const u = window.__PCAM_UI__; return { ver: document.querySelector('#top').textContent, follow: u.P.groups[4].spec.follow === u.P.groups[1].id, auto: u.P.settings.autoOrder, air: u.P.settings.airFeed, ok: u.downloadState().ok }; });
+    ok('[V0.10] 예제: 모따기가 포켓을 따라가도록 연결돼 있고, 새 프로젝트는 순서 자동 정리 켬·빠른 이송 끔', /V0\.10/.test(f0.ver) && f0.follow && f0.auto === true && f0.air === false && f0.ok, JSON.stringify(f0));
+    await X(() => { const u = window.__PCAM_UI__; u.S.sel = { kind: 'group', gid: u.P.groups[1].id, hid: null }; u.renderAll(); }); await px.click('#railProps'); await sleep(300);
+    const wIn = px.locator('#rightBody .basic input[type=number]').first(); await wIn.fill('84'); await wIn.press('Tab'); await sleep(400);
+    const f1 = await X(() => { const u = window.__PCAM_UI__, c = u.P.groups[4]; return { pw: u.P.groups[1].spec.w, cw: c.spec.w, opw: c.ops[0].w, ok: u.downloadState().ok, verr: u.S.nc.verify.errors.length, nc: /CHAMFER/.test(u.S.nc.text) }; });
+    ok('[V0.10] 포켓 가로를 화면에서 84 로 바꾸면 모따기 모양·공정도 84 로 같이 바뀌고 검증 통과', f1.pw === 84 && f1.cw === 84 && f1.opw === 84 && f1.ok && f1.verr === 0 && f1.nc, JSON.stringify(f1));
+    await X(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups[1].holes[0].x = 70; }); }); await sleep(300);
+    ok('[V0.10] 포켓 위치를 옮기면 모따기 위치도 같이', await X(() => window.__PCAM_UI__.P.groups[4].holes[0].x === 70));
+    await X(() => { const u = window.__PCAM_UI__; u.S.sel = { kind: 'group', gid: u.P.groups[4].id, hid: null }; u.renderAll(); }); await sleep(300);
+    const f2 = await X(() => ({ box: (document.querySelector('#followBox') || {}).textContent || '', pos: !!document.querySelector('#rightBody .toppos'), posAcc: !!document.querySelector('#rightBody details.acc[data-sec="pos-m"]'), seg: !!document.querySelector('#rightBody [aria-label="모따기 위치"]') }));
+    ok('[V0.10] 따라가는 모따기 속성: "가운데 포켓 을 따라가는 중" 표시, 모양·위치 입력칸은 숨김', /가운데 포켓/.test(f2.box) && /따라가는 중/.test(f2.box) && !f2.pos && !f2.posAcc && !f2.seg, JSON.stringify(f2));
+    await px.click('#followBox button'); await sleep(300);
+    const f3 = await X(() => { const u = window.__PCAM_UI__; return { follow: u.P.groups[4].spec.follow, w: u.P.groups[4].spec.w, seg: !!document.querySelector('#rightBody [aria-label="모따기 위치"]'), adv: [...document.querySelectorAll('#rightBody .advice')].map(a => a.dataset.adv + ':' + a.textContent).join('|') }; });
+    ok('[V0.10] [연결 풀기]: 모양은 그대로 남고 직접 입력으로, "같이 바뀌게 연결" 권장 카드가 뜸', f3.follow === '' && f3.w === 84 && f3.seg && /follow:/.test(f3.adv) && /연결/.test(f3.adv), JSON.stringify(f3));
+    await px.click('#rightBody .advice button'); await sleep(300);
+    ok('[V0.10] 권장 카드의 [같이 바뀌게 연결하기] → 다시 연결', await X(() => { const u = window.__PCAM_UI__; return u.P.groups[4].spec.follow === u.P.groups[1].id && !document.querySelector('#rightBody .advice'); }));
+    // 가공 메뉴: 이 모양에 모따기 추가
+    await X(() => { const u = window.__PCAM_UI__, C = window.PCAM; u.mutate(() => { const g = C.newGroup('윤곽 A', u.P.groups.length); g.spec = C.newMillSpec('contour', { shape: 'rect', w: 140, h: 90, cr: 0, depth: 3, side: 'out', sideWidth: 2 }); g.holes = [{ id: 'ca', x: 75, y: 50 }]; u.P.groups.push(g); }); }); await sleep(300);
+    await px.click('#tree .titem >> nth=' + (await X(() => 2 + window.__PCAM_UI__.P.groups.length - 1)), { button: 'right' }); await sleep(200);
+    await px.click('#ctxmenu button:has-text("이 모양에 모따기 추가")'); await sleep(400);
+    const f4 = await X(() => { const u = window.__PCAM_UI__, g = u.P.groups[u.P.groups.length - 1], src = u.P.groups[u.P.groups.length - 2]; return { name: g.name, kind: g.spec.kind, follow: g.spec.follow === src.id, w: g.spec.w, side: g.spec.side, ok: u.downloadState().ok, errs: u.S.V.issues.filter(i => i.level === 'error').map(i => i.msg).slice(0, 2) }; });
+    ok('[V0.10] 윤곽의 ⋯ 메뉴 [이 모양에 모따기 추가] → 그 윤곽을 따라가는 모따기(바깥 모서리)가 바로 아래에', f4.kind === 'chamfer' && f4.follow && f4.w === 140 && f4.side === 'out' && /윤곽 A 모따기/.test(f4.name), JSON.stringify(f4));
+    await X(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups.splice(u.P.groups.length - 2, 1); }); }); await sleep(300);
+    ok('[V0.10] 따라가던 윤곽을 지우면: 모따기는 그대로 두고 부드러운 안내(오류 아님)', await X(() => { const u = window.__PCAM_UI__; const a = u.S.V.issues.filter(i => i.advice && i.advice.kind === 'followLost'); return a.length === 1 && a[0].level === 'info'; }));
+    await X(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups.pop(); u.P.groups[1].spec.w = 60; u.P.groups[1].holes[0].x = 75; }); }); await sleep(300);
+    // --- 가공 순서 자동 정리
+    await X(() => { const u = window.__PCAM_UI__, C = window.PCAM; u.mutate(() => { const g = C.newGroup('걸친 구멍', u.P.groups.length); g.spec = C.newHoleSpec('drill', { dia: 9, depth: 12 }); g.holes = [{ id: 'sx', x: 45, y: 50 }]; u.P.groups.push(g); }); }); await sleep(400);
+    const o1 = await X(() => { const u = window.__PCAM_UI__, st = u.S.V.plan.steps, gid = u.P.groups[u.P.groups.length - 1].id, pid = u.P.groups[1].id; const last = Math.max(...st.map((s, i) => (s.refs.some(r => r.gid === gid) ? i : -1))), firstP = st.findIndex(s => s.refs.some(r => r.gid === pid)); return { last, firstP, adv: u.S.V.issues.filter(i => i.advice && i.advice.kind === 'order').map(i => i.level + ':' + i.advice.done), ok: u.downloadState().ok, verr: u.S.nc.verify.errors.length, errs: u.S.V.issues.filter(i => i.level === 'error').length, warns: u.S.V.issues.filter(i => i.level === 'warn' && /걸쳐/.test(i.msg)).length }; });
+    ok('[V0.10] 포켓 벽에 걸친 구멍을 넣으면: 그 구멍을 포켓보다 먼저 뚫도록 순서를 정하고, 오류·경고 없이 "알림"만', o1.last < o1.firstP && o1.adv.join() === 'info:true' && o1.ok && o1.verr === 0 && o1.errs === 0 && o1.warns === 0, JSON.stringify(o1));
+    await px.click('#railCheck'); await sleep(300);
+    const o2 = await X(() => { const a = document.querySelector('#bottomBody .advice'); return a ? { cls: a.className, t: a.textContent, btn: !!a.querySelector('button'), bg: getComputedStyle(a).backgroundColor } : null; });
+    ok('[V0.10] 검증 화면: "알림 … 순서를 정했습니다" 카드 (빨강·주황 아님)', !!o2 && /done/.test(o2.cls) && /순서를 정했습니다/.test(o2.t) && !o2.btn, JSON.stringify(o2));
+    await X(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.settings.autoOrder = false; }); }); await sleep(400);
+    const o3 = await X(() => { const u = window.__PCAM_UI__, a = document.querySelector('#bottomBody .advice'), st = u.S.V.plan.steps, gid = u.P.groups[u.P.groups.length - 1].id, pid = u.P.groups[1].id; const lum = c => { const m = c.match(/\d+/g).map(Number); return m; }; return { t: a ? a.textContent : '', btn: a ? a.querySelector('button').textContent : '', bd: a ? lum(getComputedStyle(a).borderLeftColor) : [], after: st.findIndex(s => s.refs.some(r => r.gid === gid)) > st.findIndex(s => s.refs.some(r => r.gid === pid)), gate: u.downloadState().ok, todo: document.querySelectorAll('#bottomBody .todo li').length }; });
+    ok('[V0.10] 자동 정리를 끄면: 순서는 예전대로, "권장 … 순서를 바꾸시길 바랍니다" 카드 + [순서 자동으로 정리하기] (저장은 막지 않음)', /바꾸시길 바랍니다/.test(o3.t) && /권장/.test(o3.t) && /자동으로 정리/.test(o3.btn) && o3.after && o3.gate && o3.todo === 0 && o3.bd[0] < 120, JSON.stringify(o3));
+    await px.click('#bottomBody .advice button'); await sleep(400);
+    ok('[V0.10] [순서 자동으로 정리하기] 한 번으로 고침', await X(() => { const u = window.__PCAM_UI__; return u.P.settings.autoOrder === true && u.S.V.issues.filter(i => i.advice && i.advice.kind === 'order').every(i => i.advice.done); }));
+    // --- 포켓 코너 처리
+    await X(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups[1].spec.cr = 0; }); u.S.sel = { kind: 'group', gid: u.P.groups[1].id, hid: null }; u.S.openSec = { adv: true }; u.renderAll(); }); await px.click('#railProps'); await sleep(300);
+    const cs = px.locator('#rightBody details.acc[data-sec="adv"] select').filter({ hasText: '엔드밀로 코너 파기' });
+    await cs.selectOption('mill'); await sleep(500);
+    const c1 = await X(() => { const u = window.__PCAM_UI__, g = u.P.groups[1], st = u.S.V.plan.steps.find(s => s.type === 'pocketCorner'); const L = u.S.nc.text.split('\n'), i0 = L.findIndex(l => /POCKET CORNER/.test(l)); return { ops: g.ops.map(o => o.type), z: st ? st.z : null, plunges: i0 < 0 ? 0 : L.slice(i0, i0 + 20).filter(l => /^G01 .* Z-/.test(l) || /^G01 X.* Y.*$/.test(l)).length, ok: u.downloadState().ok, verr: u.S.nc.verify.errors.map(e => e.msg).slice(0, 2), match: u.S.nc.verify.match, warn: u.S.V.issues.filter(i => /벽 밖으로/.test(i.msg)).length, old: u.S.V.issues.filter(i => /모서리는 R/.test(i.msg)).length, extra: !!document.querySelector('#rightBody details.acc[data-sec="adv"]') }; });
+    ok('[V0.10] 포켓 [코너 처리] → [엔드밀로 코너 파기]: 측벽 정삭 뒤에 코너 파기 공정, 바닥보다 0.1 더(Z-6.6), 독립 검증 통과', c1.ops.join() === 'pocketRough,pocketFloor,pocketWall,pocketCorner' && c1.z === -6.6 && c1.plunges === 4 && c1.ok && c1.verr.length === 0 && c1.match && c1.warn >= 1 && c1.old === 0, JSON.stringify(c1));
+    await cs.selectOption('drill').catch(async () => { await px.locator('#rightBody details.acc[data-sec="adv"] select').filter({ hasText: '드릴로 먼저 뚫기' }).selectOption('drill'); }); await sleep(500);
+    const c2 = await X(() => { const u = window.__PCAM_UI__, g = u.P.groups[1]; return { ops: g.ops.map(o => o.type), relief: g.spec.relief, corner: g.spec.corner, notes: u.S.V.issues.filter(i => i.level === 'error').map(i => i.msg).slice(0, 2) }; });
+    ok('[V0.10] [드릴로 먼저 뚫기] = 예전 모서리 릴리프 구멍 (포켓 전에 센터·드릴)', c2.corner === 'drill' && c2.relief === true && !c2.ops.includes('pocketCorner') && (c2.ops.includes('drill') || c2.ops.includes('peck') || c2.notes.some(n => /릴리프/.test(n))), JSON.stringify(c2));
+    await X(() => { const u = window.__PCAM_UI__; u.mutate(() => { const s2 = u.P.groups[1].spec; s2.corner = 'mill'; s2.relief = false; }); }); await sleep(300);
+    // --- 이미 깎인 곳 빠르게
+    await X(() => { const u = window.__PCAM_UI__, C = window.PCAM; u.mutate(() => { u.P.groups = u.P.groups.filter(g => g.name !== '윗면 고르기'); const g = C.newGroup('넓은 포켓', u.P.groups.length); g.spec = C.newPocketSpec({ shape: 'rect', w: 110, h: 70, cr: 6, depth: 3 }); g.holes = [{ id: 'wp', x: 79, y: 51 }]; u.P.groups.push(g); u.P.settings.toolOrder = 'group'; u.P.settings.depthRef = 'top'; }); }); await sleep(500);
+    const a0 = await X(() => { const u = window.__PCAM_UI__; return { text: u.S.nc.text, ok: u.downloadState().ok, errs: u.S.V.issues.filter(i => i.level === 'error').map(i => i.msg).slice(0, 3), est: u.S.est ? u.S.est.total : 0 }; });
+    await X(() => { const u = window.__PCAM_UI__; u.S.sel = { kind: 'nc', gid: null, hid: null }; u.S.openSec = { 'nc-order': true }; u.renderAll(); }); await sleep(300);
+    await px.locator('#rightBody details.acc[data-sec="nc-order"] label.chk:has-text("이미 깎인 곳")').click(); await sleep(600);
+    const a1 = await X(() => { const u = window.__PCAM_UI__, v = u.S.nc.verify; const fs = (u.S.nc.text.match(/F[\d.]+/g) || []).map(x => parseFloat(x.slice(1))); return { on: u.P.settings.airFeed, air: u.S.nc.air, verr: v.errors.map(e => e.msg).slice(0, 2), fast: v.fastLen, match: v.match, ok: u.downloadState().ok, maxF: Math.max(...fs), est: u.S.est ? u.S.est.total : 0, note: document.querySelector('#rightBody details.acc[data-sec="nc-order"]').textContent, pct: !!document.querySelector('#rightBody details.acc[data-sec="nc-order"] input[type=number]') }; });
+    ok('[V0.10] [원점·NC 출력] → [이미 깎인 곳은 빠르게 지나가기]: 빠른 구간이 생기고, 독립 검증 통과(검증기가 같은 길이를 확인), 예상 시간 줄어듦', a0.ok && a1.on && a1.air && a1.air.len > 50 && a1.verr.length === 0 && a1.match && a1.ok && Math.abs(a1.fast - a1.air.len) < 1 && a1.est < a0.est - 1 && /빠른 구간/.test(a1.note) && a1.pct, JSON.stringify([a0.ok, a0.errs, a0.est, Object.assign({}, a1, { note: '' })]));
+    const strip = t => t.split('\n').filter(l => !/NC HASH|PUREUN AI CAM/.test(l)).map(l => l.replace(/ ?F[\d.]+/g, '')).join('\n');
+    const a2 = await X(() => window.__PCAM_UI__.S.nc.text);
+    const g00 = t => t.split('\n').filter(l => /^G00/.test(l)).length;
+    ok('[V0.10] 빠른 이송을 켜도 급속(G00) 줄은 그대로, 이송만 다름 (좌표는 나뉜 중간 점만 추가)', g00(a2) === g00(a0.text) && strip(a2) !== strip(a0.text) && a1.maxF <= 3000, JSON.stringify([g00(a2), g00(a0.text), a1.maxF]));
+    // 결함 주입: 직접 수정으로 절삭 줄의 F 를 올리면 재검증에서 차단
+    await px.click('#railCode'); await sleep(300); await px.click('#bottomBody button:has-text("직접 수정")'); await sleep(300);
+    await X(() => { const ta = document.querySelector('#ncText'), L = ta.value.split('\n'); const k = L.findIndex((l, i) => i > 30 && /^G01 X[-\d.]+ Y[-\d.]+$/.test(l)); L[k] = L[k] + ' F2500.'; ta.value = L.join('\n'); ta.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(300);
+    await px.click('#bottomBody button:has-text("수정본 재검증")'); await sleep(600);
+    const a3 = await X(() => { const u = window.__PCAM_UI__; return { errs: (u.S.nc.editVerify ? u.S.nc.editVerify.errors : []).map(e => e.msg).filter(m => /빠른 이송/.test(m)).length, gate: u.downloadState().ok }; });
+    ok('[V0.10] 손으로 절삭 줄의 이송을 올린 수정본: 재검증에서 "빠른 이송으로 깎이지 않은 소재" 오류로 차단', a3.errs >= 1 && a3.gate === false, JSON.stringify(a3));
+    await px.click('#bottomBody button:has-text("다시 생성")'); await sleep(400);
+    // 3D 로 끝까지 돌려도 오류 없음
+    await px.click('#tab3d'); await sleep(2200); await X(() => window.__PCAM_UI__.V3.finish()); await sleep(600);
+    ok('[V0.10] 3D 시뮬레이션(코너 파기·빠른 이송 포함) 끝까지, 화면 오류 없음', ex.length === 0 && await X(() => !document.querySelector('#hud3 .box[style*="err"]')), ex.slice(0, 4).join('|'));
+    if (SHOT) await px.screenshot({ path: path.join(SHOT, 'v10-3d.png') });
+    // 이전 버전에서 만든 프로젝트(설정 값 없음): 두 기능 모두 끔 → 예전과 같은 NC
+    const lg = await X(() => { const C = window.PCAM, u = window.__PCAM_UI__; const p = JSON.parse(JSON.stringify(u.P)); delete p.settings.autoOrder; delete p.settings.airFeed; delete p.settings.airPct; const n = C.normalizeProject(p); return [n.settings.autoOrder, n.settings.airFeed, n.settings.airPct]; });
+    ok('[V0.10] 이전 버전 프로젝트 파일(값 없음)은 순서 자동 정리·빠른 이송 모두 끔으로 읽음', lg[0] === false && lg[1] === false && lg[2] === 300, JSON.stringify(lg));
+    await cx.close();
+  }
+
   await browser.close();
   const fail = results.filter(r => !r.ok);
   console.log('\n결과: ' + (results.length - fail.length) + ' / ' + results.length + ' 통과');
