@@ -106,7 +106,7 @@
     const s = R + DIAG * m.c + 0.5, res = [];
     let a = { x: start.x, y: start.y, z: start.z };
     moves.forEach(mv => {
-      const flat = mv.g === 1 && Math.abs(mv.z - a.z) < 1e-9, L = flat ? Math.hypot(mv.x - a.x, mv.y - a.y) : 0;
+      const flat = mv.g === 1 && Math.abs(mv.z - a.z) < 1e-9 && mv.z < 0, L = flat ? Math.hypot(mv.x - a.x, mv.y - a.y) : 0; // 소재 윗면(Z0) 아래의 수평 직선만 (윗면 위는 판정 대상이 아님)
       const fa = flat ? Math.min(maxF, Math.round(mv.f * pct / 100)) : 0;
       if (!flat || L < minLen || !(fa > mv.f)) { res.push(mv); a = mv; return; }
       const runs = freeRuns(m, a.x, a.y, mv.x, mv.y, mv.z, s).map(r => [r[0] + guard, r[1] - guard]).filter(r => r[1] - r[0] >= minLen);

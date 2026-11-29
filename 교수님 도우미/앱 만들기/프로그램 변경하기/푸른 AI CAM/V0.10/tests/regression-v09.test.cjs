@@ -31,7 +31,7 @@ test('V0.10 엔진 변경 범위: 목록에 없는 엔진 파일은 V0.9 와 같
 });
 test('V0.9 → V0.10 동일 결과: 1,000건 (리머·보링·첫 가공·재시작 블록 포함)', { skip: !has && 'V0.9 폴더 없음' }, () => {
   const R = rng(100910);
-  let gen = 0, mill = 0, fine = 0;
+  let gen = 0, mill = 0, fine = 0, nFixed = 0;
   for (let n = 0; n < 1000; n++) {
     const m = OLD.defaultMachine(); m.helical = R() < 0.9;
     const p = OLD.newProject(m);
@@ -60,6 +60,20 @@ test('V0.9 → V0.10 동일 결과: 1,000건 (리머·보링·첫 가공·재시
     const opsOf = q => JSON.parse(JSON.stringify(q.groups.map(g => g.ops.map(o => Object.assign({}, o, { id: 0 }))))); // JSON 으로 맞춰 비교 (undefined 칸 제외)
     assert.deepEqual(opsOf(pb), opsOf(pa), '자동 구성 공정 #' + n);
     const va = OLD.validateProject(pa, m), vb = NEW.validateProject(pb, mb);
+    // [V0.10 검토] 의도한 수정 2가지에 해당하는 프로젝트는 결과가 달라질 수 있다 → 따로 세고, 달라진 쪽(V0.10)이 독립 검증을 통과하는지만 확인
+    //  ① 포켓·윤곽 그룹 안의 구멍 공정(선가공·릴리프 구멍)이 그 포켓과 다른 기준면·시작면을 받던 것 (V0.9: 포켓 바닥보다 깊게 뚫릴 수 있었음)
+    //  ② 다른 그룹의 드릴(선가공·릴리프)을 '이미 깎인 면'으로 세어 시작면이 드릴 끝 깊이로 잡히던 것 (V0.9: 독립 검증기가 차단)
+    const millOf = C0 => t => !!(C0.OPS.get(t) || {}).mill;
+    const isMillA = millOf(OLD), stA = va.plan.steps;
+    const fixed1 = stA.some(s1 => !isMillA(s1.type) && s1.holes.some(h => stA.some(s2 => isMillA(s2.type) && (OLD.OPS.get(s2.type).mill === 'pocket' || OLD.OPS.get(s2.type).mill === 'contour') && s2.holes.some(h2 => h2.gid === h.gid && h2.hid === h.hid) && ((s1.ref || 0) !== (s2.ref || 0) || ((s1.top || 0) !== (s2.top || 0) && (s1.top || 0) < (s2.top || 0))))));
+    const millFloor = stA.filter(s2 => isMillA(s2.type)).reduce((z, s2) => Math.min(z, s2.z), 0);
+    const fixed2 = stA.some(s1 => (s1.top || 0) < millFloor - 1e-6);
+    if (fixed1 || fixed2) {
+      nFixed++;
+      const gb0 = NEW.generateNC(pb, mb, vb.plan, { date: DATE });
+      if (gb0.text) { const rb0 = NEW.verifyNC(gb0.text, { stock: pb.stock, machine: mb, clamps: pb.clamps, settings: pb.settings, pockets: NEW.pocketRegions(pb, mb), expected: gb0.hits, expectedCuts: gb0.cuts }); const ga0 = OLD.generateNC(pa, m, va.plan, { date: DATE }), ra0 = ga0.text ? OLD.verifyNC(ga0.text, { stock: pa.stock, machine: m, clamps: pa.clamps, settings: pa.settings, pockets: OLD.pocketRegions(pa, m), expected: ga0.hits, expectedCuts: ga0.cuts }) : null; assert.ok(!ra0 || rb0.errors.length <= ra0.errors.length, '수정으로 검증기 오류가 늘면 안 됨 #' + n + ': ' + rb0.errors.map(e => e.msg).slice(0, 2).join('|')); }
+      continue;
+    }
     const key = v => v.issues.filter(i => !i.advice).map(i => i.level + '|' + i.cat + '|' + i.msg.replace(/V0\.\d+/g, 'V')).sort(); // [V0.10] 새 권장 안내(advice)는 비교에서 제외
     assert.deepEqual(key(vb), key(va), '검증 결과 #' + n);
     const ga = OLD.generateNC(pa, m, va.plan, { date: DATE }), gb = NEW.generateNC(pb, mb, vb.plan, { date: DATE });
@@ -72,6 +86,8 @@ test('V0.9 → V0.10 동일 결과: 1,000건 (리머·보링·첫 가공·재시
     assert.deepEqual(rb.errors.map(e => e.msg), ra.errors.map(e => e.msg), '검증기 오류 #' + n);
     assert.deepEqual(rb.warnings.map(e => e.msg), ra.warnings.map(e => e.msg), '검증기 경고 #' + n);
   }
-  assert.ok(gen > 300 && mill > 300 && fine > 100, 'G코드 ' + gen + ', 밀링 ' + mill + ', 리머·보링 ' + fine);
+  assert.ok(gen > 280 && mill > 300 && fine > 100, 'G코드 ' + gen + ', 밀링 ' + mill + ', 리머·보링 ' + fine);
+  assert.ok(nFixed < 80, '의도한 수정에 해당하는 프로젝트가 너무 많음: ' + nFixed);
+  console.log('  (의도한 수정 — 선가공·릴리프 구멍의 기준면 — 에 해당해 비교에서 뺀 프로젝트 ' + nFixed + '건: V0.10 쪽 검증기 오류가 늘지 않음을 확인)');
   console.log('  V0.9→V0.10 비교 1000건, G코드 ' + gen + '건 동일 (밀링 그룹 ' + mill + '개, 리머·보링 그룹 ' + fine + '개)');
 });

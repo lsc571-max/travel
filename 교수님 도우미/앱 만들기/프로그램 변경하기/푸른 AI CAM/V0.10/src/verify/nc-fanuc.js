@@ -174,6 +174,50 @@
     };
     // 그 위치의 현재 윗면 높이 (깎인 바닥 또는 0)
     const surfAt = (x, y, rad) => Math.min(0, clearedTo(x, y, rad));
+    // 코너 파기 영역에만 속하는 위치인지 (포켓·윤곽 등 다른 허용 영역 안이면 일반 규칙)
+    const cornerOnly = (x, y, z, tool) => regions.some(rg => rg.corner && regionOk(rg, x, y, z, tool)) && !regions.some(rg => !rg.corner && regionOk(rg, x, y, z, tool));
+    /* [V0.10 검토] 빠른 이송 확인용 격자 높이표 — 검증기 전용 구현 (생성기의 ops/air-feed.js 를 쓰지 않음). ctx.cutFeed 가 있을 때만.
+     *   기록: 평 엔드밀·페이스밀의 절삭 이동. 칸(0.25mm) 중심이 공구 반경 − 0.02 안이면 그 이동의 높은 쪽 Z 까지 깎인 것으로.
+     *   확인: 빠른 이동의 공구 반경 + 0.3mm 안에 중심이 있는 모든 칸이 그 깊이(+0.02) 이하여야 함. 소재 밖은 허공.
+     *   → 공구 원 37점 표본(clearedTo)으로는 놓치던, 이동과 나란한 얇은 벽(약 0.3mm 이상)도 잡고, 긴 프로그램에서도 빠름. */
+    const FG = (() => {
+      if (!ctx.cutFeed) return null;
+      const w = sr.x1 - sr.x0, hgt = sr.y1 - sr.y0; let c = 0.25;
+      while ((w / c) * (hgt / c) > 6e6) c *= 2;
+      const nx = Math.ceil(w / c - 1e-9), ny = Math.ceil(hgt / c - 1e-9);
+      if (!(nx > 0 && ny > 0)) return null;
+      const h = new Float32Array(nx * ny);
+      // 선분에서 r 안에 중심이 있는 칸마다 f(k, px, py) — f 가 true 를 돌려주면 멈춤
+      const each = (x0, y0, x1, y1, r, f) => {
+        const ia = Math.max(0, Math.floor((Math.min(x0, x1) - r - sr.x0) / c)), ib = Math.min(nx - 1, Math.floor((Math.max(x0, x1) + r - sr.x0) / c));
+        const ja = Math.max(0, Math.floor((Math.min(y0, y1) - r - sr.y0) / c)), jb = Math.min(ny - 1, Math.floor((Math.max(y0, y1) + r - sr.y0) / c));
+        const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy, r2 = r * r;
+        for (let j = ja; j <= jb; j++) {
+          const py = sr.y0 + (j + 0.5) * c;
+          for (let i = ia; i <= ib; i++) {
+            const px = sr.x0 + (i + 0.5) * c;
+            let t = L2 > 1e-12 ? ((px - x0) * dx + (py - y0) * dy) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const ex = px - (x0 + dx * t), ey = py - (y0 + dy * t);
+            if (ex * ex + ey * ey <= r2 && f(j * nx + i, px, py)) return true;
+          }
+        }
+        return false;
+      };
+      const seg = (x0, y0, z0, x1, y1, z1, R) => { const z = Math.max(z0, z1); if (z < -EPS && R > 0.02) each(x0, y0, x1, y1, R - 0.02, k => { if (z < h[k]) h[k] = z; return false; }); };
+      return {
+        // 절삭 이동 기록 (원호는 활꼴 높이 0.005mm 이하의 짧은 직선으로)
+        cut(x0, y0, z0, x1, y1, z1, R, arc) {
+          if (!arc) return seg(x0, y0, z0, x1, y1, z1, R);
+          let a0 = Math.atan2(y0 - arc.cy, x0 - arc.cx), a1 = Math.atan2(y1 - arc.cy, x1 - arc.cx), sw = a1 - a0;
+          if (arc.ccw) { while (sw <= 1e-9) sw += 2 * Math.PI; } else { while (sw >= -1e-9) sw -= 2 * Math.PI; }
+          const st = 2 * Math.acos(Math.max(0, 1 - 0.005 / arc.r)) || 0.1, n = Math.max(2, Math.ceil(Math.abs(sw) / st));
+          let px = x0, py = y0, pz = z0;
+          for (let k = 1; k <= n; k++) { const a = a0 + sw * k / n, x = k === n ? x1 : arc.cx + arc.r * Math.cos(a), y = k === n ? y1 : arc.cy + arc.r * Math.sin(a), z = z0 + (z1 - z0) * k / n; seg(px, py, pz, x, y, z, R); px = x; py = y; pz = z; }
+        },
+        // 빠른 이동이 지나는 곳에 아직 소재가 있으면 그 자리 { x, y } (없으면 null)
+        hit(x0, y0, x1, y1, z, R) { let at = null; each(x0, y0, x1, y1, R + 0.3, (k, px, py) => { if (h[k] > z + 0.02) { at = { x: px, y: py }; return true; } return false; }); return at; }
+      };
+    })();
     const s = { plane: null, feedMode: null, units: null, abs: true, motion: null, cycle: null, ret: 98, h: null, hNeed: true, tool: null, nextT: null, spin: false, S: 0, F: 0,
       m29: false, m29S: 0, x: null, y: null, z: Infinity, cz: null, cr: null, cq: null, cp: 0, initZ: null, cool: false, ended: false, wcs: null };
     let pct = 0, hasO = false, unitsWarned = false, sawMotion = false;
@@ -477,7 +521,8 @@
                 // 모따기 공구는 바닥 절삭이 거의 안 됨: 하강하는 자리가 이미 다른 공구로 충분히 깎였어야 함
                 const re = effRad(tool, tz);
                 if (!cutPts.some(q => q.z <= tz + 0.05 && Math.hypot(q.x - tx, q.y - ty) + re <= q.r + 0.05)) E(ln, '모따기 공구 T' + tool.no + ' 가 깎이지 않은 소재로 Z' + fmt(tz) + ' 까지 수직 하강 — 윤곽·포켓·구멍 가공 뒤에 모따기 하세요.');
-              } else if (plunge && !outsideStock && tz < -0.3 && machine.helical !== false) {
+              } else if (plunge && !outsideStock && tz < -0.3 && (machine.helical !== false || cornerOnly(tx, ty, tz, tool))) {
+                // [V0.10 검토] 코너 파기 자리(포켓 영역 밖, 코너 원 안)의 하강은 헬리컬 미지원 장비라도 '이미 깎인 곳 옆에서 0.3mm 이내로 더'만 허용
                 const ok = cutPts.some(q => q.z <= tz + 0.3 && Math.hypot(q.x - tx, q.y - ty) <= rad * 0.6 + 1e-6) || drillTips.some(q => q.z <= tz + 0.3 && Math.hypot(q.x - tx, q.y - ty) + 0.25 * rad <= q.r + 1e-6);
                 if (!ok) E(ln, 'G01 로 Z' + fmt(tz) + ' 까지 수직 하강 — 깎이지 않은 소재로 곧장 들어갑니다 (엔드밀 파손 위험). 헬리컬 진입을 사용하세요.');
               }
@@ -489,16 +534,18 @@
               }
               // [V0.10] 빠른 이송 독립 확인 (이미 깎인 곳 빠르게 지나가기): 그 공구의 계획 절삭 이송보다 빠른 절삭 이동은
               //   평 공구의 수평 직선이어야 하고, 공구 원(+0.1mm)이 지나는 곳이 모두 그 깊이 이하로 이미 깎여 있어야 한다 (이 이동 자신이 깎는 곳은 제외)
-              const nomF = ctx.cutFeed ? Number(ctx.cutFeed[tool.no]) : 0;
+              const frPct = ctx.settings && ctx.settings.firstRun ? Math.max(10, Math.min(100, Math.round(toNum(ctx.settings.firstFeed, 50)))) / 100 : 1; // 첫 가공 모드: NC 의 이송이 줄어 있으므로 기준도 같이
+              const nomF = ctx.cutFeed && Number(ctx.cutFeed[tool.no]) > 0 ? Math.max(1, Math.round(Number(ctx.cutFeed[tool.no]) * frPct)) : 0;
               if (nomF > 0 && s.F > nomF + 0.5) {
                 const level = !arc && Math.abs(tz - s.z) < 1e-6;
                 if (!level || !(tool.type === 'endmill' || tool.type === 'facemill')) E(ln, '계획한 절삭 이송 F' + fmt(nomF) + ' 보다 빠른 F' + fmt(s.F) + ' — 빠른 이송은 평 엔드밀·페이스밀의 수평 직선 이동에만 허용합니다.');
                 else {
-                  const hit = pts.find(q => !(clearedTo(q.x, q.y, rad + 0.1, q.z + 0.02) <= q.z + 0.02));
-                  if (hit) E(ln, '빠른 이송 F' + fmt(s.F) + ' (계획 F' + fmt(nomF) + ') 으로 아직 깎이지 않은 소재를 지나갑니다 (X' + fmt(r3(hit.x)) + ' Y' + fmt(r3(hit.y)) + ' Z' + fmt(r3(hit.z)) + '). 이미 깎인 곳에서만 이송을 올릴 수 있습니다.');
+                  const hit = FG ? FG.hit(s.x, s.y, tx, ty, tz, rad) : pts.find(q => !(clearedTo(q.x, q.y, rad + 0.1, q.z + 0.02) <= q.z + 0.02));
+                  if (hit) E(ln, '빠른 이송 F' + fmt(s.F) + ' (계획 F' + fmt(nomF) + ') 으로 아직 깎이지 않은 소재를 지나갑니다 (X' + fmt(r3(hit.x)) + ' Y' + fmt(r3(hit.y)) + ' Z' + fmt(r3(tz)) + ' 부근). 이미 깎인 곳에서만 이송을 올릴 수 있습니다.');
                   else { fastLen += Math.hypot(tx - s.x, ty - s.y); airOk = true; }
                 }
               }
+              if (FG && (tool.type === 'endmill' || tool.type === 'facemill')) FG.cut(s.x, s.y, s.z === Infinity ? tz : s.z, tx, ty, tz, rad, arc); // 이 이동이 깎은 곳 기록 (확인 뒤에)
               pts.forEach(q => { if (q.z < -EPS) addCut({ x: q.x, y: q.y, z: q.z, r: effRad(tool, q.z) }); });
               const bad = pts.find(p => p.z < -EPS && !regions.some(rg => regionOk(rg, p.x, p.y, p.z, tool)));
               if (bad) E(ln, 'G0' + s.motion + ' 로 소재 상면(Z0) 아래 절삭 — 가공 영역(포켓·윤곽·평면·모따기) 밖 또는 바닥 아래 (X' + fmt(bad.x) + ' Y' + fmt(bad.y) + ' Z' + fmt(bad.z) + ', G01 로 소재 상면 아래 과삭·충돌).');

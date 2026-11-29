@@ -67,7 +67,7 @@ test('순서 자동 정리: 윤곽 벽에 걸친 구멍도 먼저, 탭 그룹은
 /* ---------------- 이미 깎인 곳 빠르게 지나가기 ---------------- */
 const twoPockets = () => {
   const { m, p } = mkProject();
-  add(p, m, '넓은포켓', C.newPocketSpec({ shape: 'rect', w: 110, h: 70, cr: 6, depth: 4 }), [[75, 50]]);
+  add(p, m, '넓은포켓', C.newPocketSpec({ shape: 'rect', w: 110, h: 70, cr: 6, depth: 4 }), [[79, 51]]); // 중심이 같으면 '중복 위치' 오류라 화면에서 출력할 수 없음 → 조금 옮김
   add(p, m, '깊은포켓', C.newPocketSpec({ shape: 'rect', w: 40, h: 40, cr: 5, depth: 6 }), [[75, 50]]);
   p.settings.toolOrder = 'group'; p.settings.depthRef = 'top';
   p.groups.reverse(); // 깊은 작은 포켓을 먼저 깎고, 넓은 포켓이 그 위를 지나감
@@ -77,6 +77,7 @@ test('빠른 이송: 끄면 V0.9 와 같은 NC, 켜면 좌표는 그대로 두�
   const { m, p } = twoPockets();
   p.settings.airFeed = false; const a = run(p, m);
   p.settings.airFeed = true; const b = run(p, m);
+  assert.equal(a.errs.length, 0, '화면에서 출력할 수 있는 프로젝트: ' + a.errs.map(e => e.msg).join('|'));
   assert.equal(a.g.air.on, false); assert.equal(a.g.air.len, 0);
   assert.ok(b.g.air.len > 100 && b.g.air.saved > 5, JSON.stringify(b.g.air));
   assert.equal(b.v.errors.length, 0, b.v.errors.map(e => e.msg).join('|')); assert.equal(b.v.match, true);
@@ -278,4 +279,119 @@ test('새 설정 기본값: 새 프로젝트는 순서 자동 정리 켬·빠른
   assert.deepEqual([n.settings.autoOrder, n.settings.airFeed, n.settings.airPct], [false, false, 300]);
   assert.equal(C.normalizeProject(Object.assign(old, { settings: Object.assign(old.settings, { airPct: 9999 }) })).settings.airPct, 500);
   assert.equal(C.VERSION, 'V0.10');
+});
+
+/* ---------------- 독립 검증(검증자 C) 지적 재현 시험 ---------------- */
+const g81 = t => t.split('\n').filter(l => /G8[123] |G73 /.test(l));
+test('[검토 F1] 순서 자동 정리 + 선가공·릴리프 드릴이 있는 포켓: 구멍의 R점이 소재 속으로 잡히지 않음 (드릴은 깎인 면으로 세지 않음)', () => {
+  for (const [entry, corner] of [['drill', 'none'], ['helix', 'drill'], ['helix', 'none']]) {
+    const { m, p } = mkProject();
+    add(p, m, '포켓', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: entry === 'drill' ? 6 : 0, depth: 6, entry, corner }), [[75, 50]]);
+    add(p, m, '구멍', C.newHoleSpec('drill', { dia: 5, depth: 8 }), [[45, 50], [60, 40]]); // 벽에 걸침 + 포켓 안
+    const r = run(p, m);
+    assert.equal(r.errs.length, 0, entry + '/' + corner + ' ' + r.errs.map(e => e.msg).join('|'));
+    assert.equal(r.v.errors.length, 0, entry + '/' + corner + ' ' + r.v.errors.map(e => e.msg).join('|'));
+    // 포켓을 깎기 전에 뚫는 구멍은 모두 소재 윗면 위 R점에서 시작
+    const firstMill = r.V.plan.steps.findIndex(s => C.OPS.get(s.type).mill);
+    r.V.plan.steps.slice(0, firstMill).forEach(s => assert.ok(s.r > 0, 'R점 ' + s.r + ' (' + s.type + ')'));
+  }
+});
+test('[검토 F6] 걸친 구멍과 포켓 안 구멍이 한 그룹: 걸친 구멍만 먼저(윗면에서), 안쪽 구멍은 포켓 뒤(바닥에서)', () => {
+  const { m, p } = mkProject(); p.stock.sz = 30;
+  const pk = add(p, m, '포켓', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 6, depth: 10 }), [[75, 50]]);
+  const hg = add(p, m, '구멍', C.newHoleSpec('drill', { dia: 5, depth: 12 }), [[45, 50], [75, 50]]);
+  const r = run(p, m), st = r.V.plan.steps, firstMill = st.findIndex(s => s.refs.some(x => x.gid === pk.id) && C.OPS.get(s.type).mill);
+  const drills = st.map((s, i) => ({ s, i })).filter(x => x.s.type === 'drill' && x.s.refs.some(q => q.gid === hg.id));
+  const strad = drills.find(x => x.s.holes.some(h => h.x === 45)), ins = drills.find(x => x.s.holes.some(h => h.x === 75));
+  assert.ok(strad && ins && strad !== ins, '위치별로 공정이 나뉨');
+  assert.ok(strad.i < firstMill && strad.s.holes.length === 1 && strad.s.r === 3 && !strad.s.ref, '걸친 구멍: 포켓 앞, 윗면 기준, R3');
+  assert.ok(ins.i > firstMill && ins.s.holes.length === 1 && ins.s.ref === -10 && ins.s.r === -7, '안쪽 구멍: 포켓 뒤, 바닥 기준 (R' + ins.s.r + ')');
+  assert.ok(g81(r.g.text).some(l => /X45\. Y50\. Z-13\.502 R3\./.test(l)) && g81(r.g.text).some(l => /X75\. Y50\. Z-23\.502 R-7\./.test(l)), g81(r.g.text).join(' / '));
+  assert.ok(!r.V.issues.some(i => /아직 가공되지 않았는데/.test(i.msg)), '서로 어긋나는 경고가 뜨지 않음');
+  assert.equal(r.errs.length, 0); assert.equal(r.v.errors.length, 0, r.v.errors.map(e => e.msg).join('|'));
+  const adv = r.V.issues.filter(i => i.advice); assert.equal(adv.length, 1); assert.equal(adv[0].advice.done, true); assert.equal(adv[0].advice.n, 1);
+});
+test('[검토 F2] 포켓 안 포켓의 코너 파기가 바깥 포켓 벽에 걸리면 모델 검증에서 차단, 충분히 떨어지면 정상', () => {
+  const mk = gap => { const { m, p } = mkProject(); add(p, m, '바깥', C.newPocketSpec({ shape: 'rect', w: 80, h: 60, cr: 5, depth: 6 }), [[75, 50]]); add(p, m, '안쪽', C.newPocketSpec({ shape: 'rect', w: 30, h: 25, cr: 0, depth: 3, corner: 'mill' }), [[115 - 15 - gap, 50]]); return run(p, m); };
+  const near = mk(0.5);
+  assert.ok(near.errs.some(e => /코너 파기 자리가 .*바깥 가공의 벽에 걸립니다/.test(e.msg)), near.errs.map(e => e.msg).join('|'));
+  assert.ok(near.g.blocked || near.errs.length > 0);
+  const far = mk(6);
+  assert.equal(far.errs.length, 0, far.errs.map(e => e.msg).join('|')); assert.equal(far.v.errors.length, 0, far.v.errors.map(e => e.msg).join('|'));
+  const cs = far.V.plan.steps.find(s => s.type === 'pocketCorner'); assert.equal(cs.z, -9.1); assert.equal(cs.ref, -6); assert.ok(cs.top <= -5.9 && cs.r < 0, '바깥 포켓 바닥에서 시작');
+});
+test('[검토 F3] 직접 구성에서 코너 파기 깊이가 포켓보다 깊으면: 모델 검증 오류 + 헬리컬 미지원 장비에서도 독립 검증기가 차단', () => {
+  for (const helical of [true, false]) {
+    const { m, p } = mkProject(); m.helical = helical;
+    const g = add(p, m, '포켓', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 0, depth: 4, corner: 'mill' }), [[75, 50]]);
+    g.spec = null; const co = g.ops[g.ops.length - 1]; co.depth = 12; co.extra = 0.3;
+    const V = C.validateProject(p, m);
+    assert.ok(V.issues.some(i => i.level === 'error' && /코너 파기 깊이 .* 앞에서 깎은 포켓 깊이/.test(i.msg)), 'helical ' + helical + ': ' + V.issues.filter(i => i.level === 'error').map(i => i.msg).join('|'));
+    const gg = C.POST.get('FANUC').generate(p, m, V.plan, { date: DATE });
+    const v = C.verifyNC(gg.text, { stock: p.stock, machine: m, clamps: [], settings: p.settings, pockets: C.pocketRegions(p, m), expected: null });
+    assert.ok(v.errors.some(e => /수직 하강/.test(e.msg)), 'helical ' + helical + ' 검증기: ' + v.errors.map(e => e.msg).slice(0, 2).join('|'));
+  }
+  // 다른 지름 공구로 코너만 파는 직접 구성도 차단
+  const { m, p } = mkProject();
+  const g = add(p, m, '포켓', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 0, depth: 4, corner: 'mill' }), [[75, 50]]);
+  g.spec = null; const other = m.tools.find(t => t.type === 'endmill' && t.dia !== C.toolMap(m).get(g.ops[0].toolNo).dia); g.ops[g.ops.length - 1].toolNo = other.no;
+  assert.ok(C.validateProject(p, m).issues.some(i => i.level === 'error' && /같은 지름으로 깎은 포켓 공정이 앞에 없습니다/.test(i.msg)));
+  // 클램프 옆 코너
+  const q = mkProject(); add(q.p, q.m, '포켓', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 0, depth: 4, corner: 'mill' }), [[75, 50]]);
+  q.p.clamps.push({ id: 'c1', x: 106.5, y: 60, w: 20, h: 20, height: 30 });
+  assert.ok(C.validateProject(q.p, q.m).issues.some(i => i.level === 'error' && /코너 파기 자리가 클램프/.test(i.msg)));
+});
+test('[검토 F4] 독립 검증기: 이동과 나란한 얇은 벽을 빠른 이송으로 깎으면 차단, 벽이 없으면 통과 / 첫 가공 모드의 기준 이송', () => {
+  const m = C.defaultMachine(), st = { material: 'S45C', sx: 200, sy: 140, sz: 20, origin: 'LL', under: 0 };
+  const nc = xb => ['%', 'O0001 (RIB TEST)', 'G21', 'G00 G17 G40 G49 G80 G90 G94', 'G91 G28 Z0.', 'G90', 'T16 M06', 'G00 G90 G54 X60. Y30. S2000 M03', 'G43 Z50. H16 M08', 'G00 Z1.',
+    'G01 X60. Y110. Z-5. F300.', 'G01 X60. Y30.', 'G00 Z50.', 'G00 X' + xb + '. Y30.', 'G00 Z1.', 'G01 X' + xb + '. Y110. Z-5. F300.', 'G01 X' + xb + '. Y30.', 'G00 Z50.',
+    'G00 X60. Y32.', 'G00 Z1.', 'G01 Z-2. F300.', 'G01 X' + ((60 + xb) / 2) + ' Y32.', 'G01 X' + ((60 + xb) / 2) + ' Y42.', 'G01 X' + ((60 + xb) / 2) + ' Y98. F900.', 'G01 X' + ((60 + xb) / 2) + ' Y108. F300.', 'G01 X60. Y108.', 'G00 Z50.', 'M09', 'M05', 'G91 G28 Z0.', 'G90', 'M30', '%'].join('\n');
+  const ctx = { stock: st, machine: m, clamps: [], settings: { initialZ: 50, wcs: 'G54' }, pockets: [{ shape: 'rect', cx: 100, cy: 70, w: 190, h: 130, cr: 0, dia: 0, floorZ: -5 }], expected: null, cutFeed: { 16: 300 } };
+  const wall = C.verifyNC(nc(71), ctx); // Ø10 홈 두 개 사이에 1mm 벽 (X65.5±0.5) — 그 위를 Z-2 에서 F900 으로 지나감
+  assert.ok(wall.errors.some(e => /빠른 이송/.test(e.msg) && /깎이지 않은 소재/.test(e.msg)), wall.errors.map(e => e.msg).slice(0, 3).join('|'));
+  const open = C.verifyNC(nc(68), ctx); // 홈이 겹쳐 벽이 없음
+  assert.ok(!open.errors.some(e => /빠른 이송/.test(e.msg)), open.errors.map(e => e.msg).slice(0, 3).join('|'));
+  assert.ok(open.fastLen > 50);
+  // 첫 가공 모드: NC 이송이 firstFeed % 로 줄어 있으므로 기준도 줄여서 본다
+  const { m: m2, p } = mkProject(); add(p, m2, '포켓', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 6, depth: 6 }), [[75, 50]]);
+  p.settings.airFeed = true; p.settings.firstRun = true; p.settings.firstFeed = 30;
+  const r = run(p, m2), L = r.g.text.split('\n'), k = L.findIndex((l, i) => i > 30 && /^G01 X[-\d.]+ Y[-\d.]+$/.test(l));
+  const plan = Math.max(...Object.values(C.cutFeedOf(r.V.plan))), bad = L.slice(); bad[k] += ' F' + Math.round(plan * 0.9) + '.'; // 100% 계획 이송보다는 낮지만 첫 가공 이송의 3배
+  const v = C.verifyNC(bad.join('\n'), Object.assign(ctxOf(p, m2, r.g, r.V.plan), { expected: null, expectedCuts: null }));
+  assert.ok(v.errors.some(e => /빠른 이송/.test(e.msg)), v.errors.map(e => e.msg).slice(0, 2).join('|'));
+});
+test('[검토 F5] 빠른 이송을 켜도 독립 검증 시간이 폭증하지 않음 (평면 + 포켓 2개: 3초 이내)', () => {
+  const { m, p } = mkProject();
+  add(p, m, '평면', C.newMillSpec('face', { depth: 0.5 }), [[75, 50]]);
+  add(p, m, '깊은포켓', C.newPocketSpec({ shape: 'rect', w: 100, h: 60, cr: 6, depth: 8 }), [[75, 50]]);
+  add(p, m, '넓은포켓', C.newPocketSpec({ shape: 'rect', w: 130, h: 84, cr: 6, depth: 4 }), [[76, 50]]);
+  p.settings.toolOrder = 'group'; p.settings.depthRef = 'top'; p.settings.airFeed = true;
+  const V = C.validateProject(p, m), g = C.generateNC(p, m, V.plan, { date: DATE });
+  const t0 = Date.now(), v = C.verifyNC(g.text, ctxOf(p, m, g, V.plan)), ms = Date.now() - t0;
+  assert.ok(g.air.len > 1000, '빠른 구간 ' + g.air.len); assert.equal(v.errors.filter(e => /빠른 이송/.test(e.msg)).length, 0);
+  assert.ok(ms < 3000, '독립 검증 ' + ms + 'ms');
+  console.log('  빠른 구간 ' + Math.round(g.air.len) + 'mm, 독립 검증 ' + ms + 'ms');
+});
+test('[검토 F7·기존] 코너 파기·선가공 드릴은 다른 가공의 시작면이 되지 않고, 겹친 포켓의 선가공 구멍은 그 포켓 바닥을 넘지 않음', () => {
+  // F7: 코너 파기(바닥 −3.3)가 아니라 포켓 바닥(−3)에서 시작
+  let { m, p } = mkProject();
+  add(p, m, 'A', C.newPocketSpec({ shape: 'rect', w: 50, h: 40, cr: 0, depth: 3, corner: 'mill', cornerExtra: 0.3 }), [[75, 50]]);
+  add(p, m, '구멍', C.newHoleSpec('drill', { dia: 5, depth: 6 }), [[60, 50]]);
+  add(p, m, 'B', C.newPocketSpec({ shape: 'rect', w: 60, h: 30, cr: 6, depth: 8 }), [[40, 50]]);
+  p.settings.toolOrder = 'group'; p.settings.autoOrder = false;
+  let r = run(p, m); const hs = r.V.plan.steps.filter(s => !C.OPS.get(s.type).mill);
+  assert.ok(hs.length && hs.every(s => s.top === -3), hs.map(s => s.type + ' 시작면 ' + s.top).join(', '));
+  // 기존 결함(V0.9 에도 있던 것): 포켓 B(깊이 5, 선가공 구멍 진입)의 중심만 포켓 A(깊이 3) 안 → 선가공 드릴이 A 바닥 기준으로 더 깊이 뚫리던 것
+  ({ m, p } = mkProject());
+  add(p, m, 'A', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 5, depth: 3 }), [[75, 50]]);
+  add(p, m, 'B', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 5, depth: 5, entry: 'drill' }), [[95, 60]]);
+  p.settings.autoOrder = false; r = run(p, m);
+  const dz = g81(r.g.text).map(l => parseFloat(/Z(-?[\d.]+)/.exec(l)[1]));
+  assert.ok(dz.length && Math.min(...dz) >= -5 - 1e-9, '선가공 드릴 끝 ' + Math.min(...dz) + ' (포켓 B 바닥 Z-5 를 넘지 않아야 함)');
+  assert.equal(r.v.errors.length, 0, r.v.errors.map(e => e.msg).join('|'));
+});
+test('[검토 F9] 소재 윗면(Z0) 이상의 수평 이동은 빠른 이송 대상이 아님', () => {
+  const md = C.AIR.model({ sx: 100, sy: 60, sz: 20, origin: 'LL', under: 0, material: 'S45C' });
+  assert.equal(C.AIR.boost(md, [{ g: 1, x: 80, y: 30, z: 0, f: 100 }], 3, { x: 20, y: 30, z: 0 }, { pct: 300, maxFeed: 5000 }).len, 0);
+  assert.equal(C.AIR.boost(md, [{ g: 1, x: 80, y: 30, z: 0.5, f: 100 }], 3, { x: 20, y: 30, z: 0.5 }, { pct: 300, maxFeed: 5000 }).len, 0);
 });

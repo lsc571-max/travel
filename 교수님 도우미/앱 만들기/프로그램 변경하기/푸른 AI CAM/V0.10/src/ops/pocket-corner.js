@@ -50,6 +50,19 @@
     // 같은 그룹 앞 공정에, 같은 크기 포켓을 같은 지름 공구로 깎는 공정이 있어야 한다 (그 옆에서 내려감)
     const before = (ops || []).slice(0, oi).filter(o => { const df = P.OPS.get(o.type); return df && df.mill === 'pocket' && o.shape === 'rect' && Math.abs(toNum(o.w, 0) - op.w) < 1e-6 && Math.abs(toNum(o.h, 0) - op.h) < 1e-6; });
     if (!before.length) add('error', 5, on + ': 코너 파기는 같은 포켓을 먼저 깎은 뒤에 합니다 (앞에 같은 크기의 포켓 공정이 없음).');
+    else {
+      // [V0.10 검토] 그 포켓이 실제로 깎인 깊이·공구와 맞아야 한다: 옆에 이미 깎인 자리가 있어야 옆날로만 깎는다
+      const st = ctx.st, tm = ctx.tm, deep = Math.max(...before.map(o => P.pocketDepth(o, st) - (/Rough$|Semi$/.test(o.type) ? toNum(o.allowFloor, 0) : 0)));
+      if (d.depth > deep + EXTRA_MAX + EPS) add('error', 8, on + ': 코너 파기 깊이 ' + d.depth + ' 가 앞에서 깎은 포켓 깊이 ' + r3(deep) + ' 보다 ' + EXTRA_MAX + 'mm 넘게 깊습니다 — 안 깎인 소재로 수직 하강합니다. 포켓 깊이와 맞추세요.');
+      const sameDia = before.some(o => { const t = tm && tm.get(o.toolNo); return t && Math.abs(t.dia - tool.dia) < 1e-6 && toNum(o.allowWall, 0) < 0.5 + EPS; });
+      if (!sameDia) add('error', 4, on + ': 코너 파기 공구 Ø' + tool.dia + ' 와 같은 지름으로 깎은 포켓 공정이 앞에 없습니다 (같은 엔드밀로 측벽을 깎은 뒤에 코너를 팝니다).');
+    }
+    // 코너 자리는 포켓 벽 밖으로 나가므로 클램프와의 거리도 여기서 확인
+    const proj = ctx.project, g = ctx.g;
+    if (proj && g) (proj.clamps || []).forEach((c, ci) => {
+      const cr = P.clampRect(c, rt + 1);
+      if (g.holes.some(h => P.isNum(h.x) && P.isNum(h.y) && centers(op, tool).some(q => P.inRect(h.x + q[0], h.y + q[1], cr)))) add('error', 10, on + ': 코너 파기 자리가 클램프 ' + (ci + 1) + ' 와 겹칩니다 (공구 충돌).');
+    });
     add('warn', 5, on + ': 코너 4곳을 벽 밖으로 ' + r3(rt * (1 - Math.SQRT1_2)) + 'mm' + (extraOf(op) > 0 ? ', 바닥 아래로 ' + r3(extraOf(op)) + 'mm' : '') + ' 더 팝니다 (도면에서 허용되는지 확인).');
     H.validateRPlane(ctx);
     if (toNum(op.r, 0) < 1 - EPS) add('error', 10, on + ': R점은 소재 상면 위 1mm 이상이어야 합니다 (급속 하강 안전 거리).');

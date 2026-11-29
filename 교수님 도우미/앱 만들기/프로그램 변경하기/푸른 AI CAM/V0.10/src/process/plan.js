@@ -87,22 +87,31 @@
     }
     // [V0.10] 가공 순서 자동 정리: 먼저 깎인 포켓·윤곽의 벽에 걸치는 구멍은 그 포켓·윤곽보다 먼저 뚫는다 (드릴이 벽 쪽으로 밀리지 않게)
     const order = [];
+    const holesOf = i => (i.only ? i.g.holes.filter(h => i.only.has(h.id)) : i.g.holes); // 이 공정 인스턴스가 가공하는 위치
     const strad = straddles(project, machine, ordered);
     if (strad.length) {
       if (project.settings.autoOrder) {
+        // [V0.10 검토] 걸친 위치만 앞당긴다 (같은 그룹의 포켓 안 구멍은 제자리 — 바닥에서 시작해야 하므로). 공정 인스턴스를 위치별로 나눔(only)
         let guard = 0, moved = true;
         while (moved && guard++ < strad.length + 2) {
           moved = false;
           strad.forEach(c => {
             const km = ordered.findIndex(i => i.g === c.gm && P.OPS.get(i.op.type).mill);
             if (km < 0) return;
-            const late = ordered.filter((i, k) => i.g === c.gh && k > km);
+            const hs = new Set(c.hs), late = ordered.filter((i, k) => i.g === c.gh && k > km && holesOf(i).some(h => hs.has(h.id)));
             if (!late.length) return;
-            const rest = ordered.filter(i => !late.includes(i)), at = rest.findIndex(i => i.g === c.gm && P.OPS.get(i.op.type).mill);
-            ordered = rest.slice(0, at).concat(late, rest.slice(at)); moved = true;
+            const front = [], rest = [];
+            ordered.forEach(i => {
+              if (!late.includes(i)) { rest.push(i); return; }
+              const hl = holesOf(i), a = hl.filter(h => hs.has(h.id)), b = hl.filter(h => !hs.has(h.id));
+              front.push(Object.assign({}, i, { only: new Set(a.map(h => h.id)) }));
+              if (b.length) rest.push(Object.assign({}, i, { only: new Set(b.map(h => h.id)) }));
+            });
+            const at = rest.findIndex(i => i.g === c.gm && P.OPS.get(i.op.type).mill);
+            ordered = rest.slice(0, at).concat(front, rest.slice(at)); moved = true;
           });
         }
-        strad.forEach(c => { const km = ordered.findIndex(i => i.g === c.gm && P.OPS.get(i.op.type).mill), ok = !ordered.some((i, k) => i.g === c.gh && k > km); order.push(Object.assign({ done: ok }, c)); });
+        strad.forEach(c => { const hs = new Set(c.hs), km = ordered.findIndex(i => i.g === c.gm && P.OPS.get(i.op.type).mill), ok = !ordered.some((i, k) => i.g === c.gh && k > km && holesOf(i).some(h => hs.has(h.id))); order.push(Object.assign({ done: ok }, c)); });
       } else strad.forEach(c => order.push(Object.assign({ done: false }, c)));
     }
     const steps = [];
@@ -110,9 +119,9 @@
     const expanded = [];
     // [V0.5] 위치마다 '깊이 기준면(완성 형상의 바닥)' 과 '시작면(이미 깎인 면)' 이 다르면 공정을 나눔
     ordered.forEach(i => {
-      if (!surf) { expanded.push({ i, holes: i.g.holes, ref: 0, start: 0 }); return; }
+      if (!surf) { expanded.push({ i, holes: holesOf(i), ref: 0, start: 0 }); return; }
       const bucket = new Map();
-      i.g.holes.forEach(h => { const t = surf(i, h), k = t.ref + '|' + t.start; if (!bucket.has(k)) bucket.set(k, { i, holes: [], ref: t.ref, start: t.start }); bucket.get(k).holes.push(h); });
+      holesOf(i).forEach(h => { const t = surf(i, h), k = t.ref + '|' + t.start + (t.out ? '|out' : ''); if (!bucket.has(k)) bucket.set(k, { i, holes: [], ref: t.ref, start: t.start, out: !!t.out }); bucket.get(k).holes.push(h); });
       bucket.forEach(b => expanded.push(b));
     });
     expanded.forEach(e => {
@@ -131,6 +140,7 @@
       };
       if (e.start) params.top = e.start; // [V0.5] 시작면 (이미 깎인 면, 0 이면 생략 → 이전 버전과 같은 계획)
       if (e.ref) params.ref = e.ref;
+      if (e.out) params.wallHit = true; // [V0.10 검토] 코너 파기 자리가 바깥 가공의 벽에 걸림 → 모델 검증에서 차단
       if (def.params) { params.pk = {}; Object.keys(def.params).forEach(k => { params.pk[k] = typeof def.params[k] === 'number' ? r3(toNum(i.op[k], def.params[k])) : i.op[k]; }); }
       const key = JSON.stringify(params);
       // [V0.5] 공정 위치 오프셋(at): 포켓 진입 선가공 구멍·모서리 릴리프 구멍 등
@@ -189,9 +199,9 @@
         if (mf.g === g) return;
         const km = ordered.findIndex(i => i.g === mf.g && P.OPS.get(i.op.type).mill);
         if (km < 0 || !kh.some(k => k > km)) return; // 그 포켓·윤곽보다 뒤에 오는 공정이 없으면 이미 좋은 순서
-        let n = 0;
-        g.holes.forEach(h => { if (!P.isNum(h.x) || !P.isNum(h.y)) return; if (offs.some(a => mf.pls.some(pl => G.distToPts(pl, h.x + a[0], h.y + a[1]) < rad - 0.05))) n++; });
-        if (n) out.push({ gh: g, gm: mf.g, n, depth: r3(mf.depth) });
+        const hs = [];
+        g.holes.forEach(h => { if (!P.isNum(h.x) || !P.isNum(h.y)) return; if (offs.some(a => mf.pls.some(pl => G.distToPts(pl, h.x + a[0], h.y + a[1]) < rad - 0.05))) hs.push(h.id); });
+        if (hs.length) out.push({ gh: g, gm: mf.g, n: hs.length, hs, depth: r3(mf.depth) });
       });
     });
     return out;
@@ -231,12 +241,22 @@
     const shapeOf = (i, h) => {
       const def = P.OPS.get(i.op.type);
       if (def.mill === 'face') return null;
-      if (def.mill && i.op.shape) { const reg = P.GEOM.shapeRegion(i.op); return { poly: G.ccw(reg.outer).map(p => [p[0] + h.x, p[1] + h.y]) }; }
+      if (def.mill && i.op.shape) {
+        const reg = P.GEOM.shapeRegion(i.op), sh = { poly: G.ccw(reg.outer).map(p => [p[0] + h.x, p[1] + h.y]) };
+        // [V0.10 검토] 코너 파기는 공구 원이 포켓 벽 밖으로 나감 → 시작면 판정에 코너 공구 원도 포함
+        if (def.mill === 'corner' && i.tool && P.cornerCenters) sh.disks = P.cornerCenters(i.op, i.tool).map(q => [h.x + q[0], h.y + q[1], i.tool.dia / 2 + 0.3]);
+        return sh;
+      }
+      // [V0.10 검토] 포켓·윤곽 그룹 안의 구멍 공정(선가공·릴리프 구멍)은 그 포켓과 같은 기준을 쓴다
+      //   (구멍 자리만 다른 포켓 안이라고 그 바닥 기준으로 더 깊이 뚫지 않게 — V0.9 까지 있던 문제)
+      const own = ordered.find(x => x.g === i.g && P.OPS.get(x.op.type).mill && P.OPS.get(x.op.type).mill !== 'face' && P.OPS.get(x.op.type).mill !== 'chamfer' && x.op.shape);
+      if (own) { const reg = P.GEOM.shapeRegion(own.op); return { poly: G.ccw(reg.outer).map(p => [p[0] + h.x, p[1] + h.y]) }; }
       const off = Array.isArray(i.op.at) && i.op.at.length ? i.op.at : [[0, 0]], r = (i.tool ? i.tool.dia / 2 : 1) + 0.3;
       return { disks: off.map(o => [h.x + o[0], h.y + o[1], r]) };
     };
     const inside = (f, sh) => {
-      if (sh.disks) return sh.disks.every(d => G.inPaths(f.paths, d[0], d[1]) && G.distToPts(f.pl, d[0], d[1]) >= d[2]);
+      if (sh.disks && !sh.disks.every(d => G.inPaths(f.paths, d[0], d[1]) && G.distToPts(f.pl, d[0], d[1]) >= d[2])) return false;
+      if (!sh.poly) return true;
       const pts = sh.poly, n = pts.length;
       for (let k = 0; k < n; k++) {
         const a = pts[k], b = pts[(k + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L));
@@ -263,23 +283,32 @@
       const key = i.idx + '|' + h.id;
       if (memo.has(key)) return memo.get(key);
       const sh = shapeOf(i, h);
-      let ref = 0, start = 0;
+      let ref = 0, start = 0, out = false;
       if (sh) {
-        ref = refOf(i.g, sh);
         const k = ordered.indexOf(i);
-        feats.forEach(f => {
-          if (f.g === i.g || !(f.abs < start - 1e-9)) return;
-          const done = (pos.get(f.g.id) || []).filter(x => x < k);
-          if (!done.length || !inside(f, sh)) return;
-          // 그 그룹에서 지금까지 실제로 깎인 바닥 (황삭만 끝났으면 바닥 여유만큼 위)
-          let floor = 0;
-          done.forEach(x => { const o = ordered[x].op, t = ordered[x].tool, dd = P.opDepth(o, t, st), af = /Rough$|Semi$/.test(o.type) ? toNum(o.allowFloor, 0) : 0; floor = Math.min(floor, dd.z + af); });
-          const fl = r3(f.abs - f.rel + floor); // 그 영역의 기준면 + 실제 깎인 상대 바닥
-          if (fl < start) start = fl;
-        });
+        // 시작면: 순서상 앞서 '밀링으로' 깎인 다른 그룹 영역의 실제 바닥. [V0.10 검토] 드릴(선가공·릴리프)·코너 파기는 깎인 면으로 세지 않음
+        const startOf = shp => {
+          let st0 = 0;
+          feats.forEach(f => {
+            if (f.g === i.g || !(f.abs < st0 - 1e-9)) return;
+            const done = (pos.get(f.g.id) || []).filter(x => { const mk = P.OPS.get(ordered[x].op.type).mill; return x < k && mk && mk !== 'corner'; });
+            if (!done.length || !inside(f, shp)) return;
+            // 그 그룹에서 지금까지 실제로 깎인 바닥 (황삭만 끝났으면 바닥 여유만큼 위)
+            let floor = 0;
+            done.forEach(x => { const o = ordered[x].op, t = ordered[x].tool, dd = P.opDepth(o, t, st), af = /Rough$|Semi$/.test(o.type) ? toNum(o.allowFloor, 0) : 0; floor = Math.min(floor, dd.z + af); });
+            const fl = r3(f.abs - f.rel + floor); // 그 영역의 기준면 + 실제 깎인 상대 바닥
+            if (fl < st0) st0 = fl;
+          });
+          return st0;
+        };
+        if (sh.disks && sh.poly) { // 코너 파기: 깊이 기준은 포켓 모양(바닥이 같아야 함), 시작면은 공구 원까지 포함(벽에 걸리면 위에서 시작)
+          const shp = { poly: sh.poly };
+          ref = refOf(i.g, shp); start = startOf(sh);
+          if (Math.abs(refOf(i.g, sh) - ref) > 1e-9 || Math.abs(startOf(shp) - start) > 1e-9) out = true;
+        } else { ref = refOf(i.g, sh); start = startOf(sh); }
         start = Math.max(start, ref); // 시작면은 완성 바닥보다 깊을 수 없음
       }
-      const res = { ref: r3(ref), start: r3(start) };
+      const res = { ref: r3(ref), start: r3(start), out };
       memo.set(key, res);
       return res;
     };
