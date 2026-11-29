@@ -161,12 +161,23 @@
   /* ---------------- 저장소 ---------------- */
   const ST = window.PCAM_UI.createStorage(toast);
   const { DB_KEY, ADMIN_KEY, lsSet, freshDB, loadDB, adminRec, b64, unb64, pbkdf2, safeEq, pwRule } = ST;
-  let saveTimer = null;
+  // [V2] 창(탭) 두 개: 다른 창이 저장하면 이 창은 더 저장하지 않음 (늦게 닫는 창이 다른 창의 작업을 통째로 덮어쓰던 문제)
+  let saveTimer = null, dirty = false, staleTab = false;
   function saveDB(now) {
-    clearTimeout(saveTimer);
-    const run = () => { if (P) DB.projects[P.id] = P; DB.currentProjectId = P ? P.id : null; lsSet(DB_KEY, JSON.stringify(DB)); };
+    clearTimeout(saveTimer); dirty = true;
+    const run = () => { if (staleTab) return; if (P) DB.projects[P.id] = P; DB.currentProjectId = P ? P.id : null; if (lsSet(DB_KEY, JSON.stringify(DB))) dirty = false; };
     if (now) run(); else saveTimer = setTimeout(run, 300);
   }
+  window.addEventListener('storage', e => {
+    if (e.key !== DB_KEY || staleTab) return;
+    staleTab = true; clearTimeout(saveTimer);
+    const b = document.createElement('div'); b.id = 'staleBar'; b.setAttribute('role', 'alert');
+    b.innerHTML = '<b>다른 창에서 저장했습니다.</b> 이 창에서 바꾸는 내용은 저장되지 않습니다. <button type="button">새로고침 (F5)</button>';
+    b.querySelector('button').onclick = () => location.reload();
+    document.body.appendChild(b);
+  });
+  // [V2] 손으로 고친 G코드를 버리기 전에 확인 (프로젝트 바꾸기·예제·새 프로젝트·가져오기)
+  const dropEditOk = () => !(S.nc && S.nc.edited && S.nc.editText !== S.nc.text) || confirm('손으로 고친 G코드가 저장되지 않았습니다. 계속하면 고친 내용이 사라집니다. 계속할까요?');
   const machine = () => DB.machines.find(m => m.id === P.machineId) || DB.machines[0];
 
   /* ---------------- 바인딩 헬퍼 ---------------- */
@@ -275,8 +286,10 @@
       g = C.generateNC(fp.run, m, S.V.plan, { date });
       if (!S.fixBase.ok) g = Object.assign({}, g, { text: '', blocked: '보정 가공: 원래 치수 프로그램 오류' });
     } else {
-      S.V = C.validateProject(P, m);
-      g = C.generateNC(P, m, S.V.plan, { date });
+      // [V2] 보정 가공 모드를 켰지만 보정값이 하나도 없으면 전체 프로그램 (예전: 보정 가공 머리줄이 붙어 막히고 엉뚱한 '공정 목록 불일치' 오류)
+      const P0 = P.settings.fixRun ? Object.assign({}, P, { settings: Object.assign({}, P.settings, { fixRun: false }) }) : P;
+      S.V = C.validateProject(P0, m);
+      g = C.generateNC(P0, m, S.V.plan, { date });
     }
     S.nc.text = g.text; S.nc.hits = g.hits; S.nc.cuts = g.cuts || []; S.nc.blocked = g.blocked || ''; S.nc.hash = g.hash || ''; S.nc.air = g.air || null;
     S.nc.verify = g.text ? C.verifyNC(g.text, verifyCtx(m, { expected: g.hits, expectedCuts: g.cuts || [] })) : null;
@@ -2405,7 +2418,7 @@
   const seg = (u, cur, opts, fn, aria) => '<div class="seg" role="radiogroup" aria-label="' + aria + '">' + opts.map(o => u.btn(o[1], () => fn(o[0]), String(cur) === String(o[0]) ? 'on' : '', 'role="radio" aria-checked="' + (String(cur) === String(o[0])) + '"')).join('') + '</div>';
   const mmdd = iso => String(iso || '').slice(5, 16).replace('T', ' ');
   // ---- 프로젝트
-  function newProjectNow() { const n = C.newProject(machine()); DB.projects[n.id] = n; switchProject(n.id); closeDlg(); }
+  function newProjectNow() { if (!dropEditOk()) return; const n = C.newProject(machine()); DB.projects[n.id] = n; switchProject(n.id, true); closeDlg(); }
   // [V0.9] 다 만들어진 예제: 평면 → 포켓 → 구멍 → 탭 → 모따기 (공구·조건은 지금 장비로 자동 구성)
   const SAMPLE_NAME = '예제 - 브래킷 (평면·포켓·구멍·탭·모따기)';
   function sampleProject() {
@@ -2422,19 +2435,19 @@
     p.groups[4].spec.follow = p.groups[1].id; // [V0.10] 포켓 크기를 바꾸면 모따기도 같이 바뀜
     return p;
   }
-  function openSample() { const n = sampleProject(); DB.projects[n.id] = n; switchProject(n.id); closeDlg(); const ne = S.V ? S.V.issues.filter(i => i.level === 'error').length : 0; if (ne) toast('예제를 열었습니다. 지금 장비에 없는 공구가 있어 그대로는 NC 를 만들 수 없습니다 — 왼쪽 가공을 눌러 [공구 추가]를 눌러 주세요.', 'warn'); else toast('예제를 열었습니다. 왼쪽 가공을 눌러 값을 바꿔 보세요.', 'ok'); }
+  function openSample() { if (!dropEditOk()) return; const n = sampleProject(); DB.projects[n.id] = n; switchProject(n.id, true); closeDlg(); const ne = S.V ? S.V.issues.filter(i => i.level === 'error').length : 0; if (ne) toast('예제를 열었습니다. 지금 장비에 없는 공구가 있어 그대로는 NC 를 만들 수 없습니다 — 왼쪽 가공을 눌러 [공구 추가]를 눌러 주세요.', 'warn'); else toast('예제를 열었습니다. 왼쪽 가공을 눌러 값을 바꿔 보세요.', 'ok'); }
   function dupProject(p) { const c = C.normalizeProject(C.clone(p)); c.id = C.uid('p'); c.name = p.name + ' 복사'; c.updatedAt = new Date().toISOString(); DB.projects[c.id] = c; Object.keys(DB.cutRefs || {}).forEach(k => { if (k.indexOf(p.id + '|') === 0) DB.cutRefs[c.id + k.slice(p.id.length)] = DB.cutRefs[k]; }); saveDB(true); openProjects(); } // [V1 재검증] NC 저장 때의 포켓 지문도 복사본으로
   function delProject(p) {
     if (Object.keys(DB.projects).length < 2) return toast('프로젝트는 최소 1개 필요합니다.', 'err');
     if (!confirm('"' + p.name + '" 프로젝트를 삭제할까요? 되돌릴 수 없습니다.')) return;
-    delete DB.projects[p.id]; if (p.id === P.id) switchProject(Object.keys(DB.projects)[0]); else saveDB(true); openProjects();
+    delete DB.projects[p.id]; if (p.id === P.id) switchProject(Object.keys(DB.projects)[0], true); else saveDB(true); openProjects();
   }
   function projectsPage(u) {
     const list = Object.values(DB.projects).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
     let h = wideBtn(u, ico('i-plus') + '새 프로젝트', () => newProjectNow(), 'primary') + wideBtn(u, ico('i-r-help') + '예제 열어 보기', () => openSample(), '', 'id="btnSample" title="평면·포켓·구멍·탭·모따기가 들어 있는 완성된 예제를 새 프로젝트로 엽니다"') + '<div class="dsect">내 프로젝트 <small>' + list.length + '개 · 눌러서 열기</small></div>';
     list.forEach(p => {
       const cur = p.id === P.id, n = p.groups.length;
-      h += '<div class="drow' + (cur ? ' sel' : '') + '" role="button" tabindex="0" data-pid="' + esc(p.id) + '" data-a="' + u.act(() => { if (!cur) switchProject(p.id); closeDlg(); }) + '" title="' + (cur ? '지금 열려 있는 프로젝트' : '이 프로젝트 열기') + '">' +
+      h += '<div class="drow' + (cur ? ' sel' : '') + '" role="button" tabindex="0" data-pid="' + esc(p.id) + '" data-a="' + u.act(() => { if (!cur && switchProject(p.id) === false) return; closeDlg(); }) + '" title="' + (cur ? '지금 열려 있는 프로젝트' : '이 프로젝트 열기') + '">' +
         '<span class="tile dk">' + ico('i-r-proj') + '</span><span class="tx"><b>' + esc(p.name) + '</b><small>가공 ' + n + '개 · ' + esc(mmdd(p.updatedAt)) + '</small></span>' + (cur ? '<span class="pill ok">열려 있음</span>' : '') +
         u.btn(ico('i-more'), (e, b) => { const r = b.getBoundingClientRect(); openMenu(Math.max(8, r.right - 200), r.bottom + 4, [{ label: '복제', fn: () => dupProject(p) }].concat(cur ? [{ label: '파일로 저장', fn: () => exportProject() }] : [], ['-', { label: '삭제', fn: () => delProject(p), danger: true }])); }, 'more', 'title="복제·파일로 저장·삭제" aria-label="프로젝트 메뉴" aria-haspopup="menu"') + '</div>';
     });
@@ -2948,22 +2961,23 @@
     if (!DENSE()) return openDlg('프로젝트', u => projectsPage(u), null, { refresh: openProjects, dock: 'proj' });
     openDlg('프로젝트', u => {
       const list = Object.values(DB.projects).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-      let h = '<div class="row">' + u.btn('+ 새 프로젝트', () => { const n = C.newProject(machine()); DB.projects[n.id] = n; switchProject(n.id); closeDlg(); }, 'primary sm') +
+      let h = '<div class="row">' + u.btn('+ 새 프로젝트', () => { if (!dropEditOk()) return; const n = C.newProject(machine()); DB.projects[n.id] = n; switchProject(n.id, true); closeDlg(); }, 'primary sm') +
         u.btn('현재 프로젝트 파일로 내보내기', () => exportProject(), 'sm') +
         u.btn('프로젝트 파일 가져오기', () => pickFile('.json', importProject), 'sm') + '</div>';
       h += '<table class="tbl" style="margin-top:8px"><tr><th>이름</th><th>위치</th><th>수정</th><th></th></tr>';
       list.forEach(p => {
         const n = p.groups.reduce((s, g) => s + g.holes.length, 0);
         h += '<tr class="' + (p.id === P.id ? 'sel' : '') + '"><td>' + esc(p.name) + '</td><td>' + n + '</td><td><small>' + esc(String(p.updatedAt).slice(0, 16).replace('T', ' ')) + '</small></td><td style="white-space:nowrap">' +
-          u.btn('열기', () => { switchProject(p.id); closeDlg(); }, 'sm', p.id === P.id ? 'disabled' : '') +
+          u.btn('열기', () => { if (switchProject(p.id) !== false) closeDlg(); }, 'sm', p.id === P.id ? 'disabled' : '') +
           u.btn('복제', () => { const c = C.normalizeProject(C.clone(p)); c.id = C.uid('p'); c.name = p.name + ' 복사'; c.updatedAt = new Date().toISOString(); DB.projects[c.id] = c; saveDB(true); openProjects(); }, 'sm') +
-          u.btn('삭제', () => { if (Object.keys(DB.projects).length < 2) return toast('프로젝트는 최소 1개 필요합니다.', 'err'); if (!confirm('"' + p.name + '" 프로젝트를 삭제할까요? 되돌릴 수 없습니다.')) return; delete DB.projects[p.id]; if (p.id === P.id) switchProject(Object.keys(DB.projects)[0]); else saveDB(true); openProjects(); }, 'sm danger') + '</td></tr>';
+          u.btn('삭제', () => { if (Object.keys(DB.projects).length < 2) return toast('프로젝트는 최소 1개 필요합니다.', 'err'); if (!confirm('"' + p.name + '" 프로젝트를 삭제할까요? 되돌릴 수 없습니다.')) return; delete DB.projects[p.id]; if (p.id === P.id) switchProject(Object.keys(DB.projects)[0], true); else saveDB(true); openProjects(); }, 'sm danger') + '</td></tr>';
       });
       h += '</table><p><small>모든 프로젝트는 이 PC 브라우저에만 자동 저장됩니다. 브라우저 데이터 삭제에 대비해 파일로 내보내거나 설정 → 전체 백업을 하세요.</small></p>';
       return h;
     }, null);
   }
-  function switchProject(id) {
+  function switchProject(id, checked) {
+    if (!checked && !dropEditOk()) return false;
     saveDB(true);
     P = DB.projects[id]; DB.currentProjectId = id; S.ncSel = []; S.ncSelSig = null; S.sim.secPos = null; // 고른 공정·단면 위치는 프로젝트마다 새로
     if (!DB.machines.find(m => m.id === P.machineId)) P.machineId = DB.machines[0].id;
@@ -2989,7 +3003,7 @@
       p.machineId = m.id;
     }
     if (!DB.machines.find(x => x.id === p.machineId)) p.machineId = DB.machines[0].id;
-    DB.projects[p.id] = p; switchProject(p.id); closeDlg(); toast('프로젝트를 가져왔습니다.', 'ok');
+    if (!dropEditOk()) return; DB.projects[p.id] = p; switchProject(p.id, true); closeDlg(); toast('프로젝트를 가져왔습니다.', 'ok');
   }
 
 
@@ -3398,7 +3412,7 @@
       else if (!typing && !dlg && e.key === ' ' && S.vmode === '3d' && V3 && V3.ok && !(e.target.getAttribute && e.target.getAttribute('role') === 'button') && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (V3.isPlaying()) V3.pause(); else V3.play(); }
       else if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); openAdminAuth(); } // 접근성용 대체 관리자 진입 (비밀번호 필요)
     });
-    window.addEventListener('beforeunload', () => saveDB(true));
+    window.addEventListener('beforeunload', e => { if (dirty) saveDB(true); if (S.nc && S.nc.edited && S.nc.editText !== S.nc.text) { e.preventDefault(); e.returnValue = ''; } }); // [V2] 바뀐 것이 있을 때만 저장, 고친 G코드가 있으면 닫기 전에 물음
     window.addEventListener('afterprint', () => { const pa = $('#printArea'); if (pa) pa.innerHTML = ''; });
     initCanvas(); initTreeEvents(); initSplitters(); initArrange(); applyLayout();
     // 처음 실행(가공 없음)에는 소재부터, 가공이 있으면 첫 가공을 선택

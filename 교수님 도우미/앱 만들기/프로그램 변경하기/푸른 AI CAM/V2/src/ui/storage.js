@@ -35,8 +35,10 @@
           d.machines = d.machines.map(C.normalizeMachine);
           d.bundles = Array.isArray(d.bundles) ? d.bundles.map(b => { const n = C.normalizeBundle(b); if (n.importWarnings) { const w = n.importWarnings[0]; delete n.importWarnings; setTimeout(() => toast(w, 'err'), 500); } return n; }) : [];
           const pr = {};
-          Object.values(d.projects || {}).forEach(p => { const n = C.normalizeProject(p); if (n.importWarnings) { const w = n.importWarnings[0]; delete n.importWarnings; setTimeout(() => toast('[' + n.name + '] ' + w, 'err'), 500); } pr[n.id] = n; });
+          const bad = []; // [V2] 프로젝트 하나가 깨져도 나머지는 살림 (깨진 것만 .broken 에 보관)
+          Object.values(d.projects || {}).forEach(p => { let n; try { n = C.normalizeProject(p); } catch (e) { bad.push(p); return; } if (n.importWarnings) { const w = n.importWarnings[0]; delete n.importWarnings; setTimeout(() => toast('[' + n.name + '] ' + w, 'err'), 500); } pr[n.id] = n; });
           d.projects = pr;
+          if (bad.length) { lsSet(DB_KEY + '.broken', JSON.stringify(bad)); setTimeout(() => toast('읽지 못한 프로젝트 ' + bad.length + '개는 빼고 열었습니다 (원본은 ' + DB_KEY + '.broken 에 보관).', 'err'), 600); }
           d.settings = Object.assign({ theme: 'system', fs: 'm', sound: true }, d.settings || {});
           d.settings.grid = Object.assign({ show: true, step: 5, snap: true }, d.settings.grid || {});
           // [V0.6] 가공 기록 (NC 저장·작업 결과): 지우지 않고 쌓음 (최근 3000건)

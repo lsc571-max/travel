@@ -48,12 +48,12 @@
         autoOrder: !!st.autoOrder, airFeed: !!st.airFeed, airPct: Math.max(150, Math.min(500, Math.round(toNum(st.airPct, 300)))),
         fixRun: !!st.fixRun // [V1] 보정 가공 모드 (면별 보정한 포켓의 정삭만 출력)
       },
-      clamps: Array.isArray(p.clamps) ? p.clamps.slice(0, 50).map(c => ({ id: typeof c.id === 'string' ? c.id : uid('c'), x: toNum(c.x, 0), y: toNum(c.y, 0), w: toNum(c.w, 10), h: toNum(c.h, 10), height: toNum(c.height, 30) })) : [],
-      groups: Array.isArray(p.groups) ? p.groups.slice(0, 200).map((g, i) => ({
+      clamps: Array.isArray(p.clamps) ? p.clamps.slice(0, 50).filter(x => x && typeof x === 'object').map(c => ({ id: typeof c.id === 'string' ? c.id : uid('c'), x: toNum(c.x, 0), y: toNum(c.y, 0), w: toNum(c.w, 10), h: toNum(c.h, 10), height: toNum(c.height, 30) })) : [],
+      groups: Array.isArray(p.groups) ? p.groups.slice(0, 200).filter(x => x && typeof x === 'object').map((g, i) => ({ // [V2] 저장 데이터의 null 항목은 건너뜀 (예전: 하나만 있어도 전체가 '새로 시작')
         id: typeof g.id === 'string' ? g.id : uid('g'), name: String(g.name || '홀 그룹').slice(0, 40),
         color: /^#[0-9a-fA-F]{6}$/.test(g.color) ? g.color : GROUP_COLORS[i % GROUP_COLORS.length],
-        holes: Array.isArray(g.holes) ? g.holes.slice(0, MAX_HOLES).map(h => ({ id: typeof h.id === 'string' ? h.id : uid('h'), x: toNum(h.x, NaN), y: toNum(h.y, NaN) })) : [],
-        ops: Array.isArray(g.ops) ? g.ops.slice(0, 20).filter(o => keepOp(o, g)).map(normalizeOp) : [],
+        holes: Array.isArray(g.holes) ? g.holes.slice(0, MAX_HOLES).filter(x => x && typeof x === 'object').map(h => ({ id: typeof h.id === 'string' ? h.id : uid('h'), x: toNum(h.x, NaN), y: toNum(h.y, NaN) })) : [],
+        ops: Array.isArray(g.ops) ? g.ops.slice(0, 20).filter(o => o && typeof o === 'object' && keepOp(o, g)).map(normalizeOp) : [],
         spec: g.spec && P.normalizeHoleSpec ? P.normalizeHoleSpec(g.spec) : null // 구멍·탭 간편 입력 (없으면 직접 구성)
       })) : []
     };

@@ -32,6 +32,9 @@
     const empty = why => ({ text: '', hits: [], lines: 0, blocked: why });
     const post = get(machine && machine.control);
     if (!post) return empty('지원하지 않는 제어기입니다: ' + (machine && machine.control));
+    // [V2] 소재 크기가 0 이하이거나 장비 행정을 넘으면 만들지 않음 (모델 검증도 이미 막는 조건 — 터무니없는 크기에서 검증이 화면을 멈추게 하던 것)
+    const st = project.stock || {}, tr = (machine && machine.travel) || {};
+    if (!(st.sx > 0 && st.sy > 0 && st.sz > 0) || (tr.x > 0 && st.sx > tr.x) || (tr.y > 0 && st.sy > tr.y)) return empty('소재 크기가 0 이하이거나 장비 행정을 넘어 G코드를 만들지 않습니다.');
     if (!plan.steps.length) return empty('가공할 홀/공정이 없습니다.');
     if (plan.steps.some(s => !s.tool || !P.OPS.get(s.type) || !P.OPS.get(s.type).toolTypes.includes(s.tool.type))) return empty('공구가 없거나 공정에 맞지 않는 공구가 있어 G코드를 만들 수 없습니다.');
     const bad = plan.steps.find(s => !post.kinds.includes(s.toolpath.kind));

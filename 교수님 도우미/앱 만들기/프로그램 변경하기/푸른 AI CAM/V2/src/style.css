@@ -1266,3 +1266,7 @@ details.refnote>summary .rsub{text-decoration:underline;text-underline-offset:2p
 details.refnote[open]>summary .rsub{display:none}
 .splits{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .splitrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.87rem;color:var(--text2)}
+
+/* [V2] 다른 창에서 저장했을 때: 이 창은 저장하지 않음 — 화면 위에 고정 띠 */
+#staleBar{position:fixed;left:0;right:0;top:0;z-index:9999;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 16px;background:var(--err);color:#fff;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#staleBar button{background:#fff;color:var(--err);border:0;font-weight:700;min-height:36px}
