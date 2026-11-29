@@ -49,7 +49,8 @@
     let sectionOn = false, sectionMode = 'y';
     function applySection() {
       const planes = !sectionOn ? [] : sectionMode === 'x' ? [sectionX] : sectionMode === 'q' ? [section, sectionX] : [section];
-      clipMats.forEach(m => { m.clippingPlanes = planes; m.clipIntersection = sectionOn && sectionMode === 'q'; m.needsUpdate = true; }); render();
+      const sig = sectionOn ? sectionMode : 'off'; // [V2] 단면 방식이 바뀐 재질만 셰이더를 다시 만듦 (평면 위치만 바뀌면 필요 없음)
+      clipMats.forEach(m => { m.clippingPlanes = planes; m.clipIntersection = sectionOn && sectionMode === 'q'; if (m.userData.secSig !== sig) { m.userData.secSig = sig; m.needsUpdate = true; } }); render();
     }
 
     /* ---------- 카메라 (궤도) ---------- */
@@ -121,7 +122,7 @@
 
     /* ---------- 소재 메시 (높이맵 + 옆면 + 바닥) ---------- */
     function buildStock() {
-      if (stockGroup) { scene.remove(stockGroup); stockGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+      if (stockGroup) { scene.remove(stockGroup); disposeTree(stockGroup); }
       stockGroup = new THREE.Group();
       const { nx, ny } = sim;
       geo = new THREE.BufferGeometry();
@@ -197,7 +198,7 @@
     api.spinSpeed = () => spinW; // 지금 보기용 각속도 (바퀴/초, 시험용)
     api.setSpindle = a => { spindle = Array.isArray(a) ? a : null; };
     function buildTool(t) {
-      if (toolGroup) { scene.remove(toolGroup); toolGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); toolGroup = null; }
+      if (toolGroup) { scene.remove(toolGroup); disposeTree(toolGroup); toolGroup = null; }
       if (!t) return;
       toolGroup = new THREE.Group(); toolGroup.rotation.y = spinAng;
       const R = t.dia / 2, L = Math.max(4 * R, Math.min(t.flute || 20, 60));
@@ -259,7 +260,7 @@
       scene.add(toolGroup);
     }
     function buildPaths() {
-      if (pathGroup) { scene.remove(pathGroup); pathGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+      if (pathGroup) { scene.remove(pathGroup); disposeTree(pathGroup); }
       pathGroup = new THREE.Group();
       const rap = [], feed = [];
       motions.forEach(m => {

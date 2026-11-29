@@ -35,6 +35,7 @@
   function stamp(sim, x, y, z, tool) {
     if (!tool || !(tool.dia > 0)) return;
     const R = tool.dia / 2, kind = toolKind(tool), tg = TAG[kind];
+    if (z >= 0 && kind !== 'tap') return; // [V2] 높이맵은 0 이하라 소재 위(z ≥ 0) 찍기는 깎는 것이 없음 — 같은 결과, 3D 계산 3배 이상 빠름
     // [V0.6] 보링 바 = 평바닥, 리머 = 앞 모따기(45°, 길이 lead) 만 경사
     const cone = tool.type === 'boring' ? 0 : tool.type === 'reamer' ? 1 : (kind === 'drill' || kind === 'center' || kind === 'chamfer') ? 1 / Math.tan(toNum(tool.angle, kind === 'drill' ? 118 : 90) / 2 * Math.PI / 180) : 0;
     const tipR = kind === 'chamfer' ? Math.max(0, toNum(tool.tip, 0)) / 2 : tool.type === 'reamer' ? Math.max(0, R - Math.max(0.05, toNum(tool.lead, 0.5))) : 0; // 모따기 공구: 끝 평면 반경 · 리머: 모따기 안쪽 평면
@@ -45,8 +46,9 @@
     for (let j = j0; j <= j1; j++) {
       const cy = sim.y0 + j * sim.dx, ddy = cy - y;
       for (let i = i0; i <= i1; i++) {
-        const cx = sim.x0 + i * sim.dx, r = Math.hypot(cx - x, ddy);
-        if (r > R) continue;
+        const ddx = sim.x0 + i * sim.dx - x, d2 = ddx * ddx + ddy * ddy;
+        if (d2 > R * R) continue;
+        const r = Math.sqrt(d2);
         const k = j * sim.nx + i;
         if (kind === 'tap') { if (sim.h[k] < z + 0.5 && sim.h[k] < -0.01) { sim.tag[k] = tg; hit = true; } continue; }
         let zc = z + Math.max(0, r - tipR) * cone;

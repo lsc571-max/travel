@@ -78,7 +78,7 @@
     spec = normalizePocketSpec(spec);
     const spec0 = spec; // 돌려주는 간편 입력은 원래 값 (보정은 공정에만 반영 — 저장값에 겹쳐 쌓이지 않게)
     const notes = [], missing = [], ops = [];
-    const fixRun = !!(opt && opt.fixRun), fx = pocketFix(spec), FIXM = P.FIX_MAX || 0.5;
+    const fixRun = !!(opt && opt.fixRun), fx = pocketFix(spec), FIXM = P.FIX_MAX;
     // [V1] 면별 보정 확인: 0 ~ 0.5mm, '더 깎을 양'만 (음수 = 이미 크게 깎임 → 보정 가공으로 고칠 수 없음)
     ['fixXp', 'fixXm', 'fixYp', 'fixYm', 'fixD', 'fixZ'].forEach(k => { const v = toNum(spec[k], 0); if (v < -1e-9) notes.push({ level: 'error', block: true, msg: '면별 보정은 \'더 깎을 양\'만 넣습니다 (0 이상). 이미 크게 깎인 곳은 보정 가공으로 고칠 수 없습니다.' }); else if (v > FIXM + 1e-9) notes.push({ level: 'error', block: true, msg: '면별 보정 ' + r3(v) + 'mm 는 너무 큽니다 (한 곳 ' + FIXM + 'mm 이하). 잰 값·단위를 다시 확인하세요.' }); });
     if (fx.other) notes.push({ level: 'warn', msg: '면별 보정은 사각·원형 포켓에만 씁니다 (넣은 보정값은 쓰지 않음).' });
@@ -149,13 +149,13 @@
       const prof = spec.draft > 1e-6 || spec.topR > 1e-6 || spec.floorR > 1e-6;
       const smallCorner = spec.shape === 'rect' && (crs ? crs.some(v => v < tool.dia / 2 - 1e-9) : spec.cr < tool.dia / 2 - 1e-9);
       const wear = Math.max(0, toNum(spec.wear, 0));
-      if (wear > (P.WEAR_MAX || 0.05) + 1e-9) notes.push({ level: 'error', block: true, msg: '마모 보정 ' + r3(wear) + 'mm 는 너무 큽니다 (0~' + (P.WEAR_MAX || 0.05) + 'mm, 보통 0.02).' });
+      if (wear > P.WEAR_MAX + 1e-9) notes.push({ level: 'error', block: true, msg: '마모 보정 ' + r3(wear) + 'mm 는 너무 큽니다 (0~' + P.WEAR_MAX + 'mm, 보통 0.02).' });
       else if (wear > 0 && (!spec.finish || spec.finishMode !== 'split' || !spec.finishWall || prof)) notes.push({ level: 'warn', msg: '마모 보정은 정삭을 [바닥·측벽 따로]로 하고 측벽 정삭을 켰을 때만 씁니다 (지금은 쓰지 않음).' });
       if (fixRun) {
         // [V1] 보정 가공: 원래 치수로 이미 깎인 포켓 → (바닥을 더 깎을 때) 바닥 정삭 → 측벽 정삭 → (코너 파기를 쓰던 포켓) 코너 파기
         // [V1 검토] 선가공 구멍 진입이던 포켓: 보정 가공은 구멍 자리로 수직 하강하지 않고 헬리컬(미지원 장비는 경사)로 — 바닥을 더 깎을 때 안 깎인 바닥으로 찍어 내리지 않게
         if (base.entry === 'drill') base.entry = machine && machine.helical === false ? 'ramp' : 'helix';
-        const W = r3(fx.side), F0 = r3(fx.z), wp = { wallStep: Math.max(0, spec.wallStep), wear: wear <= (P.WEAR_MAX || 0.05) + 1e-9 && spec.finishMode === 'split' && spec.finishWall && !prof ? wear : 0 };
+        const W = r3(fx.side), F0 = r3(fx.z), wp = { wallStep: Math.max(0, spec.wallStep), wear: wear <= P.WEAR_MAX + 1e-9 && spec.finishMode === 'split' && spec.finishWall && !prof ? wear : 0 };
         if (F0 > 1e-9) ops.push(P.newOp('pocketFloor', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: W, allowFloor: F0, auto: true })));
         if (W > 1e-9) ops.push(P.newOp('pocketWall', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: W, allowFloor: 0, auto: true }, wp)));
         if (spec.corner === 'mill' && smallCorner && W > 1e-9 && Math.min(spec.w, spec.h) >= 2 * tool.dia - 1e-9 && (!baseOps || baseOps.some(o => o.type === 'pocketCorner'))) ops.push(P.newOp('pocketCorner', tool.no, { depth: spec.depth, thru: spec.thru, brk: spec.brk, r: 3, shape: 'rect', w: spec.w, h: spec.h, cr: spec.cr, crs, ox: fox, oy: foy, how: spec.cornerHow === 'helix' ? 1 : 0, extra: spec.thru ? 0 : spec.cornerExtra, auto: true }));
@@ -184,7 +184,7 @@
         ops.push(P.newOp('pocketProfile', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: pw, allowFloor: pf, auto: true }))); names.push('측벽 형상(구배·R, ' + spec.profStep + 'mm 계단)'); pw = 0;
       }
       else if (spec.finish) {
-        const wear1 = wear <= (P.WEAR_MAX || 0.05) + 1e-9 ? wear : 0;
+        const wear1 = wear <= P.WEAR_MAX + 1e-9 ? wear : 0;
         const floorOp = () => { if (spec.finishFloor && pf > 1e-9) { ops.push(P.newOp('pocketFloor', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: pw, allowFloor: pf, auto: true }))); names.push('바닥 정삭'); pf = 0; } };
         const wallOp = () => { if (spec.finishWall && pw > 1e-9) { ops.push(P.newOp('pocketWall', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: pw, allowFloor: pf, wallStep: Math.max(0, spec.wallStep), wear: wear1, auto: true }))); names.push('측벽 정삭' + (spec.wallStep > 0 ? '(' + spec.wallStep + 'mm씩)' : '') + (wear1 > 0 ? '(아래 +' + wear1 + ')' : '')); pw = 0; } };
         // [V1 검토] 마모 보정을 쓰면 바닥 먼저: 측벽 먼저면 맨 아래 띠(바닥 여유 높이)를 바닥 정삭이 원래 치수로 다시 깎아 보정이 사라짐
@@ -298,6 +298,7 @@
   // [V1 검토] 보정값을 넣을 때의 '원래 입력' 지문: 보정값을 뺀 간편 입력 + 위치 + 소재 + 원래 공정의 공구(번호·지름).
   //   보정 가공 때 지금 값과 다르면 = 깎은 뒤 다른 값이 바뀜 → 이어받는 '깎인 상태'가 실제와 달라 위험 → NC 차단
   //   project 를 주면 깊이 기준('자동'이면 이 포켓이 놓인 기준면 높이)도 넣는다 — 평면·바깥 포켓 깊이가 바뀌어도 차단
+  const FIXREF_MEMO = new Map(); // [V2] pocketFixRef 의 기준면 계획 메모 (모든 포켓이 같은 계획을 씀 — 보정 모드 화면이 3배 이상 빠름)
   function pocketFixRef(g, machine, stock, project) {
     const s = normalizePocketSpec(g.spec || {}); FIX_KEYS.forEach(k => { s[k] = 0; }); s.fixRef = '';
     const tm = toolMap(machine), plan0 = planPocketSpec(s, machine, stock).ops, ops = plan0.map(o => [o.type, o.toolNo, (tm.get(o.toolNo) || {}).dia]);
@@ -311,7 +312,9 @@
           if (x.id === g.id) { x.spec = s; x.ops = P.clone(plan0); }
           else if (x.spec && x.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(x.spec)).any) { const s1 = normalizePocketSpec(x.spec); FIX_KEYS.forEach(k => { s1[k] = 0; }); x.spec = s1; x.ops = planPocketSpec(s1, machine, stock).ops; } // [V1 재검증] 다른 포켓도 보정 0 (원래 프로그램 기준) — 넣는 순서에 따라 지문이 달라지지 않게
         });
-        const refs = new Set(); P.buildPlan(pc, machine).steps.forEach(st => { if (st.refs.some(r => r.gid === g.id)) refs.add(st.ref || 0); });
+        const mk = JSON.stringify([pc.groups.map(x => Object.assign({}, x, { spec: undefined, ops: x.ops.map(o => Object.assign({}, o, { id: undefined })) })), pc.stock, pc.settings, machine]);
+        let pl = FIXREF_MEMO.get(mk); if (!pl) { pl = P.buildPlan(pc, machine); if (FIXREF_MEMO.size > 8) FIXREF_MEMO.clear(); FIXREF_MEMO.set(mk, pl); }
+        const refs = new Set(); pl.steps.forEach(st => { if (st.refs.some(r => r.gid === g.id)) refs.add(st.ref || 0); });
         o.ref = [...refs].sort((a, b) => a - b);
       }
     }

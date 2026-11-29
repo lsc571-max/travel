@@ -174,6 +174,8 @@
    *   - 완전히 안(바닥에서 시작)·완전히 밖인 구멍은 해당 없음. 평면 가공·모따기·같은 그룹(선가공·릴리프 구멍)은 보지 않는다.
    *   - 벽 높이가 0.1mm 미만이면 보지 않는다.
    */
+  const bbOf = list => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; list.forEach(pts => pts.forEach(p => { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; })); return { x0, y0, x1, y1 }; };
+  const bbFar = (b, x, y, r) => Math.max(b.x0 - x, x - b.x1) >= r || Math.max(b.y0 - y, y - b.y1) >= r; // 상자까지 거리 ≥ r 이면 다각형까지 거리도 ≥ r
   function straddles(project, machine, ordered) {
     const G = P.GEOM, tm = toolMap(machine), st = project.stock, out = [];
     const mills = [];
@@ -186,7 +188,7 @@
       if (!(depth >= 0.1)) return;
       const pls = [];
       g.holes.forEach(h => { if (!P.isNum(h.x) || !P.isNum(h.y)) return; try { pls.push(regionPaths(def.regions(op, h, st, tool)[0], tool).map(G.fromPath)); } catch (e) { /* 형상을 만들 수 없는 포켓은 다른 검증에서 차단 */ } });
-      if (pls.length) mills.push({ g, pls, depth });
+      if (pls.length) mills.push({ g, pls, depth, bbs: pls.map(bbOf) });
     });
     if (!mills.length) return out;
     project.groups.forEach(g => {
@@ -201,7 +203,7 @@
         const km = ordered.findIndex(i => i.g === mf.g && P.OPS.get(i.op.type).mill);
         if (km < 0 || !kh.some(k => k > km)) return; // 그 포켓·윤곽보다 뒤에 오는 공정이 없으면 이미 좋은 순서
         const hs = [];
-        g.holes.forEach(h => { if (!P.isNum(h.x) || !P.isNum(h.y)) return; if (offs.some(a => mf.pls.some(pl => G.distToPts(pl, h.x + a[0], h.y + a[1]) < rad - 0.05))) hs.push(h.id); });
+        g.holes.forEach(h => { if (!P.isNum(h.x) || !P.isNum(h.y)) return; if (offs.some(a => mf.pls.some((pl, pi) => bbFar(mf.bbs[pi], h.x + a[0], h.y + a[1], rad) ? false : G.distToPts(pl, h.x + a[0], h.y + a[1]) < rad - 0.05))) hs.push(h.id); });
         if (hs.length) out.push({ gh: g, gm: mf.g, n: hs.length, hs, depth: r3(mf.depth) });
       });
     });
@@ -256,6 +258,9 @@
       return { disks: off.map(o => [h.x + o[0], h.y + o[1], r]) };
     };
     const inside = (f, sh) => {
+      const bb = f.bb || (f.bb = bbOf(f.pl)), out = (x, y) => x < bb.x0 - 1e-6 || x > bb.x1 + 1e-6 || y < bb.y0 - 1e-6 || y > bb.y1 + 1e-6;
+      if (sh.disks && sh.disks.some(d => out(d[0], d[1]))) return false;
+      if (sh.poly && sh.poly.some(p => out(p[0], p[1]))) return false;
       if (sh.disks && !sh.disks.every(d => G.inPaths(f.paths, d[0], d[1]) && G.distToPts(f.pl, d[0], d[1]) >= d[2])) return false;
       if (!sh.poly) return true;
       const pts = sh.poly, n = pts.length;
