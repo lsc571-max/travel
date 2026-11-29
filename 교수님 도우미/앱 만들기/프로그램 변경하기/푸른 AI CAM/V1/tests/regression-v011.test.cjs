@@ -23,7 +23,9 @@ test('V1 에서 바뀐 엔진 파일은 목록뿐 (나머지는 V0.11 과 같음
   assert.deepEqual(mods, oldMods, '모듈 목록');
   const diff = mods.core.filter(f => fs.readFileSync(path.join(OLD_DIR, f), 'utf8') !== fs.readFileSync(path.join(NEW_DIR, f), 'utf8'));
   assert.deepEqual(diff.filter(f => !CHANGED.includes(f)), [], '목록 밖 변경');
-  assert.equal(fs.readFileSync(path.join(NEW_DIR, 'ui/storage.js'), 'utf8'), fs.readFileSync(path.join(OLD_DIR, 'ui/storage.js'), 'utf8'), '저장 모듈');
+  // [V1 재검증] 저장 모듈은 'NC 저장 때의 포켓 지문(cutRefs)' 읽기 두 줄만 추가 — 그 밖은 같아야 함
+  const noCut = t => t.split('\n').filter(l => !/cutRefs|\[V1 재검증\] 전체 NC 저장 때의 포켓 지문/.test(l)).join('\n');
+  assert.equal(noCut(fs.readFileSync(path.join(NEW_DIR, 'ui/storage.js'), 'utf8')), noCut(fs.readFileSync(path.join(OLD_DIR, 'ui/storage.js'), 'utf8')), '저장 모듈');
   console.log('  바뀐 엔진 파일 ' + diff.length + '개: ' + diff.join(', '));
 });
 

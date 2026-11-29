@@ -126,6 +126,7 @@
     });
     expanded.forEach(e => {
       const i = e.i;
+      if (i.g.refOnly) return; // [V1 검토] 보정 가공: 기준면 계산에만 쓰는 그룹(이미 원래 프로그램으로 깎음) → NC 에는 내보내지 않음
       const def = P.OPS.get(i.op.type);
       const d0 = P.opDepth(i.op, i.tool, project.stock);
       // [V0.5 검토] 관통 공정은 소재 바닥 기준 깊이(기준면을 더하지 않음). 센터 드릴(자리 표시)은 실제로 깎인 면(시작면) 기준
@@ -164,7 +165,7 @@
       s.holes = P.orderHoles(s.holes, project.settings.pathOrder, pos);
       if (s.holes.length) pos = s.holes[s.holes.length - 1];
     });
-    return { steps, info, order };
+    return { steps, info, order: order.filter(c => !(c.gh && c.gh.refOnly) && !(c.gm && c.gm.refOnly)) };
   }
 
   /* ---------------- [V0.10] 벽에 걸치는 구멍 찾기 ----------------

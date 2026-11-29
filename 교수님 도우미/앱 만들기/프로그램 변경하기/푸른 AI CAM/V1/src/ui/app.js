@@ -1088,7 +1088,7 @@
         '<div class="row">' + u.btn(ico('i-r-props') + '잰 값으로 보정하기…', () => openFixDlg(g), 'primary', 'id="btnFixOpen"') + '</div>';
       return h;
     }
-    if (sp.fixRef && sp.fixRef !== C.pocketFixRef(g, machine(), P.stock)) h += '<div class="note error" data-sec="fixstale">✖ 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공 NC 는 막힙니다 — 값을 되돌리거나, 다시 깎았다면 다시 재서 보정을 다시 적용하세요.</div>';
+    if (sp.fixRef && sp.fixRef !== C.pocketFixRef(g, machine(), P.stock, P)) h += '<div class="note error" data-sec="fixstale">✖ 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공 NC 는 막힙니다 — 값을 되돌리거나, 다시 깎았다면 다시 재서 보정을 다시 적용하세요.</div>';
     h += '<div class="fixsum">' + fixPlan(sp, fx) + '<div><b class="big">' + esc(C.pocketFixText(fx)) + ' mm 더 깎기</b>' +
       '<small>' + (P.settings.fixRun ? 'NC 에는 <b>보정한 포켓의 정삭만</b> 나갑니다 (원래 치수로 깎은 상태를 이어받아 검증).' : '지금 NC 는 <b>전체 프로그램에 보정을 반영</b>한 것입니다 (다음 제품부터 이 치수로). 이미 깎은 제품을 고치려면 아래 [보정 가공만 NC 로]를 누르세요.') + '</small></div></div>' +
       '<div class="row wrap">' + u.btn('보정 고치기…', () => openFixDlg(g), 'sm', 'id="btnFixOpen"') + u.btn('보정 지우기', () => mutate(() => { C.FIX_KEYS.forEach(k => { sp[k] = 0; }); sp.fixRef = ''; }), 'sm') +
@@ -1137,6 +1137,16 @@
         (circ ? '<div class="fxgrid c">' + f('d', '지름') + f('z', '바닥') + '</div>' : '<div class="fxgrid">' + '<div class="fyp">' + f('yp', 'Y+ 벽') + '</div><div class="fxm">' + f('xm', 'X− 벽') + '</div><div class="fpic">' + fixPlan(sp, Object.assign({}, D.d, { d: 0 }), 150, 96) + '</div><div class="fxp">' + f('xp', 'X+ 벽') + '</div><div class="fym">' + f('ym', 'Y− 벽') + '</div><div class="fz">' + (sp.thru ? '' : f('z', '바닥')) + '</div></div>');
       ['xp', 'xm', 'yp', 'ym', 'd', 'z'].forEach(k => { const v = +D.d[k] || 0; res[k] = v; if (v < -1e-9) errs.push('더 깎을 양은 0 이상만 넣습니다 (이미 크게 깎인 곳은 고칠 수 없음).'); else if (v > (C.FIX_MAX || 0.5) + 1e-9) errs.push(uf(v) + 'mm 는 너무 큽니다 (한 곳 ' + (C.FIX_MAX || 0.5) + 'mm 이하). 0.05 를 5 로 넣지 않았는지 확인하세요.'); else if (v > 0.1 + 1e-9) warns.push(uf(v) + 'mm 는 보통보다 큽니다. 잰 값을 한 번 더 확인하세요.'); });
     }
+    // [V1 재검증] 마지막으로 저장(가공)한 NC 또는 앞서 넣은 보정 이후 포켓 값이 바뀌었으면: 바뀐 값으로 다시 깎은 제품일 때만 적용 (확인 체크)
+    const nowRef = C.pocketFixRef(g, machine(), P.stock, P), cut = (DB.cutRefs || {})[cutKey(g)] || '';
+    const savedAny = !cut && !sp.fixRef && (DB.records || []).some(r => r.kind === 'save' && r.project === P.name); // 이 프로젝트 NC 를 저장한 적은 있는데 이 포켓 기록은 없음
+    const why = sp.fixRef && sp.fixRef !== nowRef ? '앞서 보정을 넣은 뒤 이 포켓의 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다.' : cut && cut !== nowRef ? '마지막으로 NC 를 저장한 뒤 이 포켓의 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다 (되돌리기로 바꾼 것 포함).' : savedAny ? '이 프로젝트의 NC 를 저장한 기록은 있지만, 이 포켓을 어떤 값으로 깎았는지는 기록이 없습니다.' : '';
+    if (why) {
+      body += '<div class="note warn" data-sec="fixchanged">⚠ ' + why + ' 잰 제품이 <b>지금 값으로 깎은 것</b>일 때만 적용하세요. ' + u.check(D.ack, v => { D.ack = v; re(); }, '지금 값으로 깎은 제품을 쟀습니다') + '</div>';
+      if (!D.ack) errs.push('지금 값으로 깎은 제품인지 확인 체크를 해야 적용됩니다.');
+    } else if (!cut && !sp.fixRef) body += '<p class="fixintro"><small>이 앱에서 전체 NC 를 저장한 기록이 없어, 지금 값으로 깎았다고 보고 기록합니다.</small></p>';
+    // [V1 재검증] 깊이 기준 '자동'에서 다른 가공(평면·바깥 포켓) 바닥 위에 놓인 포켓: 깊이는 그 바닥에서 잰 값 → 바깥 바닥 보정은 이 포켓 바닥도 같이 내림
+    if (!sp.thru && P.settings.depthRef === 'auto' && S.V && S.V.plan && S.V.plan.steps.some(s => s.ref && s.refs.some(r => r.gid === g.id))) body += '<div class="note info" data-sec="fixbase">ⓘ 이 포켓의 깊이는 <b>먼저 깎은 바닥(평면·바깥 포켓)에서</b> 잰 값입니다. 깊이 잰 값도 그 바닥에서 재어 넣으세요. 바깥 포켓에 바닥 보정을 넣으면 이 포켓 바닥도 그만큼 같이 내려갑니다.</div>';
     if (cur.any) body += '<div class="note info">지금 들어 있는 보정: <b>' + esc(C.pocketFixText(cur)) + '</b> ' + u.check(D.add, v => { D.add = v; re(); }, '여기에 더하기 (보정 가공을 이미 한 번 하고 다시 쟀을 때)') + '</div>';
     fin = {}; ['xp', 'xm', 'yp', 'ym', 'd', 'z'].forEach(k => { fin[k] = r4((D.add ? cur[k] : 0) + Math.max(0, res[k])); });
     if (['xp', 'xm', 'yp', 'ym', 'd', 'z'].some(k => fin[k] > (C.FIX_MAX || 0.5) + 1e-9)) errs.push('더한 보정이 한 곳 ' + (C.FIX_MAX || 0.5) + 'mm 를 넘습니다. 잰 값을 다시 확인하세요 (보정 가공으로 고칠 수 있는 양을 넘음).'); // [V1 검토]
@@ -1149,7 +1159,7 @@
     openDlg('치수 보정 · ' + g.name, build, u2 => u2.btn('취소', () => { S.fixD = null; closeDlg($('#dlg2')); }, '') +
       u2.btn('확인 — 적용', () => {
         if (errs.length) { beep(); toast('빨간 줄을 고쳐야 적용됩니다.', 'err'); return; }
-        mutate(() => { sp.fixXp = fin.xp; sp.fixXm = fin.xm; sp.fixYp = fin.yp; sp.fixYm = fin.ym; sp.fixD = fin.d; sp.fixZ = fin.z; sp.fixRef = txt ? C.pocketFixRef(g, machine(), P.stock) : ''; }); // [V1 검토] 지금 값 = 깎은 상태로 기록
+        mutate(() => { sp.fixXp = fin.xp; sp.fixXm = fin.xm; sp.fixYp = fin.yp; sp.fixYm = fin.ym; sp.fixD = fin.d; sp.fixZ = fin.z; sp.fixRef = txt ? C.pocketFixRef(g, machine(), P.stock, P) : ''; }); // [V1 검토] 지금 값 = 깎은 상태로 기록
         S.fixD = null; closeDlg($('#dlg2'));
         toast(txt ? '보정을 넣었습니다: ' + txt + 'mm 더 깎기. 이미 깎은 제품을 고치려면 [보정 가공만 NC 로]를 누르세요.' : '보정을 지웠습니다.', 'ok');
       }, 'primary', 'id="btnFixOk"' + (errs.length ? ' aria-disabled="true"' : '')), { second: true, narrow: true });
@@ -1884,6 +1894,14 @@
     function fallback() { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('복사 실패: 직접 선택하여 복사하세요.', 'err'); } ta.remove(); }
   }
   function ncFileName(ds) { return (ds.test ? 'TEST_' : '') + 'O' + String(P.programNo).padStart(4, '0') + '_' + (C.ncText(P.name, 20).replace(/[^A-Z0-9_-]+/g, '_') || 'PROGRAM') + (fixMode() ? '_FIX' : '') + (S.nc.edited ? '_EDIT' : '') + '.nc'; } // [V1] 보정 가공은 _FIX
+  // [V1 재검증] 전체 프로그램 NC 를 저장할 때 포켓마다 '이 값으로 깎음' 지문(cutRef)을 남김 → 보정 창이 그 뒤 값이 바뀌었는지 알려 줌
+  //   지문은 프로젝트 밖(DB.cutRefs)에 둔다: 되돌리기·다시 하기는 프로젝트만 바꾸므로 기록이 지워지지 않음
+  const cutKey = g => P.id + '|' + g.id;
+  function stampCut() {
+    if (fixMode() || S.nc.edited) return;
+    const m = machine(); DB.cutRefs = DB.cutRefs || {};
+    P.groups.forEach(g => { if (g.spec && g.spec.kind === 'pocket' && g.holes.length) DB.cutRefs[cutKey(g)] = C.pocketFixRef(g, m, P.stock, P); });
+  }
   // [V0.6] 가공 기록 추가 (지우지 않음)
   function addRecord(r) {
     DB.records = (DB.records || []).concat([Object.assign({ at: new Date().toISOString().slice(0, 16).replace('T', ' '), project: P.name, machine: machine().name }, r)]).slice(-3000);
@@ -1933,7 +1951,7 @@
         if (!chkOk() || !still()) return;
         const name = fileName();
         downloadText(name, text.replace(/\r?\n/g, '\r\n') + '\r\n', 'text/plain');
-        addRecord({ kind: 'save', file: name, hash, test: !!ds.test, lines: text.split('\n').length, kinds });
+        stampCut(); addRecord({ kind: 'save', file: name, hash, test: !!ds.test, lines: text.split('\n').length, kinds });
         S.flow.saved = hash; closeDlg(); toast(name + ' 저장 · 가공 기록에 남김', 'ok'); renderAll();
       }, tooBig ? '' : 'primary'));
   }
@@ -1953,7 +1971,7 @@
       out.push({ name: baseName.replace(/(\.[a-z]+)$/i, '') + '_' + String(k + 1).padStart(2, '0') + '_T' + String(t.no).padStart(2, '0') + '.nc', text: g.text, hash: g.hash, lines: g.lines, o: p2.programNo });
     }
     out.forEach((f, k) => setTimeout(() => { downloadText(f.name, f.text.replace(/\r?\n/g, '\r\n') + '\r\n', 'text/plain'); addRecord({ kind: 'save', file: f.name + ' (O' + f.o + ')', hash: f.hash, test: !!ds.test, lines: f.lines, kinds: [...new Set(parts[k].steps.map(s => s.type))].join(',') }); }, k * 450));
-    S.flow.saved = S.nc.hash; closeDlg();
+    stampCut(); saveDB(); S.flow.saved = S.nc.hash; closeDlg();
     toast('공구별 NC ' + out.length + '개를 저장합니다 (O' + P.programNo + '~O' + (P.programNo + out.length - 1) + '). 브라우저가 여러 파일 받기를 물으면 허용하세요.', 'ok');
     setTimeout(renderAll, out.length * 450 + 100);
   }
@@ -2405,7 +2423,7 @@
     return p;
   }
   function openSample() { const n = sampleProject(); DB.projects[n.id] = n; switchProject(n.id); closeDlg(); const ne = S.V ? S.V.issues.filter(i => i.level === 'error').length : 0; if (ne) toast('예제를 열었습니다. 지금 장비에 없는 공구가 있어 그대로는 NC 를 만들 수 없습니다 — 왼쪽 가공을 눌러 [공구 추가]를 눌러 주세요.', 'warn'); else toast('예제를 열었습니다. 왼쪽 가공을 눌러 값을 바꿔 보세요.', 'ok'); }
-  function dupProject(p) { const c = C.normalizeProject(C.clone(p)); c.id = C.uid('p'); c.name = p.name + ' 복사'; c.updatedAt = new Date().toISOString(); DB.projects[c.id] = c; saveDB(true); openProjects(); }
+  function dupProject(p) { const c = C.normalizeProject(C.clone(p)); c.id = C.uid('p'); c.name = p.name + ' 복사'; c.updatedAt = new Date().toISOString(); DB.projects[c.id] = c; Object.keys(DB.cutRefs || {}).forEach(k => { if (k.indexOf(p.id + '|') === 0) DB.cutRefs[c.id + k.slice(p.id.length)] = DB.cutRefs[k]; }); saveDB(true); openProjects(); } // [V1 재검증] NC 저장 때의 포켓 지문도 복사본으로
   function delProject(p) {
     if (Object.keys(DB.projects).length < 2) return toast('프로젝트는 최소 1개 필요합니다.', 'err');
     if (!confirm('"' + p.name + '" 프로젝트를 삭제할까요? 되돌릴 수 없습니다.')) return;

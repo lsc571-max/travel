@@ -59,6 +59,7 @@
     let totalHoles = 0;
     const allHoles = [];
     project.groups.forEach(g => {
+      if (g.refOnly) return; // [V1 검토] 보정 가공의 기준면 계산용 그룹 (원래 프로그램에서 이미 검사·가공됨, NC 에 나오지 않음)
       const gname = '[' + g.name + ']';
       const dia = P.holeDiaForGroup(g, tm);
       const rad = dia / 2;
@@ -77,7 +78,7 @@
         // [V1 검토] 보정 가공: 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재)이 바뀌었으면 차단 — 이어받는 '깎인 상태'가 실제와 다름
         if (project.settings && project.settings.fixRun && g.spec.kind === 'pocket' && P.pocketFixRef && P.pocketFix(P.normalizePocketSpec(g.spec)).any) {
           if (!g.spec.fixRef) add('error', 11, gname + ' 보정값을 넣을 때의 원래 값 기록이 없습니다. [잰 값으로 치수 보정] 창에서 보정을 다시 적용해 주세요.', { gid: g.id });
-          else if (g.spec.fixRef !== P.pocketFixRef(g, machine, st)) add('error', 11, gname + ' 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공은 원래 프로그램으로 깎은 상태를 이어받으므로, 값을 되돌리거나 — 바뀐 값으로 다시 깎았다면 — 다시 잰 뒤 보정을 다시 적용해 주세요.', { gid: g.id });
+          else if (g.spec.fixRef !== P.pocketFixRef(g, machine, st, project)) add('error', 11, gname + ' 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공은 원래 프로그램으로 깎은 상태를 이어받으므로, 값을 되돌리거나 — 바뀐 값으로 다시 깎았다면 — 다시 잰 뒤 보정을 다시 적용해 주세요.', { gid: g.id });
         }
         // 공정 내용까지 비교 (되돌리기·장비 변경 뒤 오래된 공정이 남는 것 방지)
         const sig = o => { const def = P.OPS.get(o.type); return [o.type, o.toolNo, P.r3(+o.depth), o.depthMode, !!o.thru, P.r3(+o.brk), P.r3(+o.q), P.r3(+o.r), P.r3(+o.dwell), !!o.auto].concat(def && def.params ? Object.keys(def.params).map(k => typeof def.params[k] === 'number' ? P.r3(+o[k]) : JSON.stringify(o[k] === undefined ? null : o[k])) : []).join('|'); }; // [V0.4·V0.5] 밀링 매개변수(형상 포함) 모두 비교

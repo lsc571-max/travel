@@ -14402,6 +14402,7 @@ DEALINGS IN THE SOFTWARE.
     });
     expanded.forEach(e => {
       const i = e.i;
+      if (i.g.refOnly) return; // [V1 검토] 보정 가공: 기준면 계산에만 쓰는 그룹(이미 원래 프로그램으로 깎음) → NC 에는 내보내지 않음
       const def = P.OPS.get(i.op.type);
       const d0 = P.opDepth(i.op, i.tool, project.stock);
       // [V0.5 검토] 관통 공정은 소재 바닥 기준 깊이(기준면을 더하지 않음). 센터 드릴(자리 표시)은 실제로 깎인 면(시작면) 기준
@@ -14440,7 +14441,7 @@ DEALINGS IN THE SOFTWARE.
       s.holes = P.orderHoles(s.holes, project.settings.pathOrder, pos);
       if (s.holes.length) pos = s.holes[s.holes.length - 1];
     });
-    return { steps, info, order };
+    return { steps, info, order: order.filter(c => !(c.gh && c.gh.refOnly) && !(c.gm && c.gm.refOnly)) };
   }
 
   /* ---------------- [V0.10] 벽에 걸치는 구멍 찾기 ----------------
@@ -14952,10 +14953,12 @@ DEALINGS IN THE SOFTWARE.
     if (fx.any && toNum(spec.draft, 0) + toNum(spec.topR, 0) + toNum(spec.floorR, 0) > 1e-6) notes.push({ level: 'error', block: true, msg: '구배·R 이 있는 측벽에는 면별 보정을 쓰지 않습니다.' });
     if (fixRun && !fx.any) return { ops: [], notes: [{ level: 'info', msg: '보정값이 없어 보정 가공에서 뺍니다.' }], missing, spec: spec0, fix: fx };
     // [V1 검토] 보정 가공은 원래 가공과 같은 공구로 (치수가 커져 더 큰 공구가 골라지면 모서리 R·잔삭 상태가 달라짐)
-    if (fixRun && !(spec.toolNo > 0)) {
+    let baseOps = null; // [V1 재검증] 원래(보정 0) 공정 — 같은 공구, 원래 있던 코너 파기만
+    if (fixRun) {
       const s0 = Object.assign({}, spec); FIX_KEYS.forEach(k => { s0[k] = 0; });
-      const bop = planPocketSpec(s0, machine, stock).ops.find(o => /^pocket(Rough|Semi|Finish|Floor|Wall)$/.test(o.type));
-      if (bop) spec = Object.assign({}, spec, { toolNo: bop.toolNo });
+      baseOps = planPocketSpec(s0, machine, stock).ops;
+      const bop = baseOps.find(o => /^pocket(Rough|Semi|Finish|Floor|Wall)$/.test(o.type));
+      if (bop && !(spec.toolNo > 0)) spec = Object.assign({}, spec, { toolNo: bop.toolNo });
     }
     if (fx.any) {
       // 보정한 치수로 포켓을 다시 정의 (원래 입력값은 spec 에 그대로 두고, 공정에만 반영)
@@ -15018,10 +15021,12 @@ DEALINGS IN THE SOFTWARE.
       else if (wear > 0 && (!spec.finish || spec.finishMode !== 'split' || !spec.finishWall || prof)) notes.push({ level: 'warn', msg: '마모 보정은 정삭을 [바닥·측벽 따로]로 하고 측벽 정삭을 켰을 때만 씁니다 (지금은 쓰지 않음).' });
       if (fixRun) {
         // [V1] 보정 가공: 원래 치수로 이미 깎인 포켓 → (바닥을 더 깎을 때) 바닥 정삭 → 측벽 정삭 → (코너 파기를 쓰던 포켓) 코너 파기
+        // [V1 검토] 선가공 구멍 진입이던 포켓: 보정 가공은 구멍 자리로 수직 하강하지 않고 헬리컬(미지원 장비는 경사)로 — 바닥을 더 깎을 때 안 깎인 바닥으로 찍어 내리지 않게
+        if (base.entry === 'drill') base.entry = machine && machine.helical === false ? 'ramp' : 'helix';
         const W = r3(fx.side), F0 = r3(fx.z), wp = { wallStep: Math.max(0, spec.wallStep), wear: wear <= (P.WEAR_MAX || 0.05) + 1e-9 && spec.finishMode === 'split' && spec.finishWall && !prof ? wear : 0 };
         if (F0 > 1e-9) ops.push(P.newOp('pocketFloor', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: W, allowFloor: F0, auto: true })));
         if (W > 1e-9) ops.push(P.newOp('pocketWall', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: W, allowFloor: 0, auto: true }, wp)));
-        if (spec.corner === 'mill' && smallCorner && W > 1e-9 && Math.min(spec.w, spec.h) >= 2 * tool.dia - 1e-9) ops.push(P.newOp('pocketCorner', tool.no, { depth: spec.depth, thru: spec.thru, brk: spec.brk, r: 3, shape: 'rect', w: spec.w, h: spec.h, cr: spec.cr, crs, ox: fox, oy: foy, how: spec.cornerHow === 'helix' ? 1 : 0, extra: spec.thru ? 0 : spec.cornerExtra, auto: true }));
+        if (spec.corner === 'mill' && smallCorner && W > 1e-9 && Math.min(spec.w, spec.h) >= 2 * tool.dia - 1e-9 && (!baseOps || baseOps.some(o => o.type === 'pocketCorner'))) ops.push(P.newOp('pocketCorner', tool.no, { depth: spec.depth, thru: spec.thru, brk: spec.brk, r: 3, shape: 'rect', w: spec.w, h: spec.h, cr: spec.cr, crs, ox: fox, oy: foy, how: spec.cornerHow === 'helix' ? 1 : 0, extra: spec.thru ? 0 : spec.cornerExtra, auto: true }));
         if (spec.corner === 'drill') notes.push({ level: 'info', msg: '모서리 릴리프 구멍은 보정 가공에서 다시 뚫지 않습니다.' });
         if (tool.flute > 0 && depth > tool.flute + 1e-9) notes.push({ level: 'error', msg: 'T' + tool.no + ' 날 길이 ' + tool.flute + 'mm 보다 포켓이 깊습니다.' });
         notes.push({ level: 'info', msg: 'T' + tool.no + ' Ø' + tool.dia + ' 엔드밀 — ' + (F0 > 1e-9 ? '바닥 ' + F0 + 'mm' : '') + (F0 > 1e-9 && W > 1e-9 ? ' → ' : '') + (W > 1e-9 ? '측벽(가장 많이 ' + W + 'mm)' : '') + ' 다시 정삭' });
@@ -15149,16 +15154,36 @@ DEALINGS IN THE SOFTWARE.
       g.spec = s0; g.ops = planPocketSpec(s0, machine, project.stock).ops;
     });
     run.settings.fixRun = true; run.settings.airFeed = false;
-    run.groups = run.groups.filter(g => g.spec && g.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(g.spec)).any);
-    run.groups.forEach(g => { g.ops = planPocketSpec(g.spec, machine, project.stock, { fixRun: true }).ops; });
-    return { base, run, n: run.groups.length };
+    // [V1 검토] 보정하지 않는 그룹도 '기준면 계산용'(refOnly)으로 남김: 깊이 기준 '자동'에서 평면·바깥 포켓 아래의 포켓이
+    //   원래와 같은 높이를 기준으로 깎이게 (빼 버리면 기준면이 사라져 바닥 보정이 허공을 깎고 아래쪽 벽은 보정되지 않았음). NC·검사에는 나오지 않음
+    let n = 0;
+    run.groups.forEach((g, i) => {
+      if (g.spec && g.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(g.spec)).any) { g.ops = planPocketSpec(g.spec, machine, project.stock, { fixRun: true }).ops; n++; }
+      else { g.refOnly = true; g.ops = base.groups[i].ops; }
+    });
+    return { base, run, n };
   }
   // [V1 검토] 보정값을 넣을 때의 '원래 입력' 지문: 보정값을 뺀 간편 입력 + 위치 + 소재 + 원래 공정의 공구(번호·지름).
   //   보정 가공 때 지금 값과 다르면 = 깎은 뒤 다른 값이 바뀜 → 이어받는 '깎인 상태'가 실제와 달라 위험 → NC 차단
-  function pocketFixRef(g, machine, stock) {
+  //   project 를 주면 깊이 기준('자동'이면 이 포켓이 놓인 기준면 높이)도 넣는다 — 평면·바깥 포켓 깊이가 바뀌어도 차단
+  function pocketFixRef(g, machine, stock, project) {
     const s = normalizePocketSpec(g.spec || {}); FIX_KEYS.forEach(k => { s[k] = 0; }); s.fixRef = '';
-    const tm = toolMap(machine), ops = planPocketSpec(s, machine, stock).ops.map(o => [o.type, o.toolNo, (tm.get(o.toolNo) || {}).dia]);
-    return P.ncHash(JSON.stringify({ s, h: (g.holes || []).map(h => [h.x, h.y]), st: stock, ops }));
+    const tm = toolMap(machine), plan0 = planPocketSpec(s, machine, stock).ops, ops = plan0.map(o => [o.type, o.toolNo, (tm.get(o.toolNo) || {}).dia]);
+    const o = { s, h: (g.holes || []).map(h => [h.x, h.y]), st: stock, ops };
+    if (project && project.settings) {
+      o.dr = project.settings.depthRef || 'top';
+      if (o.dr === 'auto' && P.buildPlan) {
+        const pc = P.clone(project); pc.settings.fixRun = false;
+        pc.groups.forEach(x => {
+          delete x.refOnly;
+          if (x.id === g.id) { x.spec = s; x.ops = P.clone(plan0); }
+          else if (x.spec && x.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(x.spec)).any) { const s1 = normalizePocketSpec(x.spec); FIX_KEYS.forEach(k => { s1[k] = 0; }); x.spec = s1; x.ops = planPocketSpec(s1, machine, stock).ops; } // [V1 재검증] 다른 포켓도 보정 0 (원래 프로그램 기준) — 넣는 순서에 따라 지문이 달라지지 않게
+        });
+        const refs = new Set(); P.buildPlan(pc, machine).steps.forEach(st => { if (st.refs.some(r => r.gid === g.id)) refs.add(st.ref || 0); });
+        o.ref = [...refs].sort((a, b) => a - b);
+      }
+    }
+    return P.ncHash(JSON.stringify(o));
   }
   const hasFix = project => (project.groups || []).some(g => g.spec && g.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(g.spec)).any);
   Object.assign(P, { newPocketSpec, normalizePocketSpec, planPocketSpec, AP_FACTOR, specGeo, pocketFix, pocketFixText: fixText, fixProjects, projectHasFix: hasFix, FIX_KEYS, pocketFixRef });
@@ -15603,6 +15628,7 @@ DEALINGS IN THE SOFTWARE.
     let totalHoles = 0;
     const allHoles = [];
     project.groups.forEach(g => {
+      if (g.refOnly) return; // [V1 검토] 보정 가공의 기준면 계산용 그룹 (원래 프로그램에서 이미 검사·가공됨, NC 에 나오지 않음)
       const gname = '[' + g.name + ']';
       const dia = P.holeDiaForGroup(g, tm);
       const rad = dia / 2;
@@ -15621,7 +15647,7 @@ DEALINGS IN THE SOFTWARE.
         // [V1 검토] 보정 가공: 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재)이 바뀌었으면 차단 — 이어받는 '깎인 상태'가 실제와 다름
         if (project.settings && project.settings.fixRun && g.spec.kind === 'pocket' && P.pocketFixRef && P.pocketFix(P.normalizePocketSpec(g.spec)).any) {
           if (!g.spec.fixRef) add('error', 11, gname + ' 보정값을 넣을 때의 원래 값 기록이 없습니다. [잰 값으로 치수 보정] 창에서 보정을 다시 적용해 주세요.', { gid: g.id });
-          else if (g.spec.fixRef !== P.pocketFixRef(g, machine, st)) add('error', 11, gname + ' 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공은 원래 프로그램으로 깎은 상태를 이어받으므로, 값을 되돌리거나 — 바뀐 값으로 다시 깎았다면 — 다시 잰 뒤 보정을 다시 적용해 주세요.', { gid: g.id });
+          else if (g.spec.fixRef !== P.pocketFixRef(g, machine, st, project)) add('error', 11, gname + ' 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공은 원래 프로그램으로 깎은 상태를 이어받으므로, 값을 되돌리거나 — 바뀐 값으로 다시 깎았다면 — 다시 잰 뒤 보정을 다시 적용해 주세요.', { gid: g.id });
         }
         // 공정 내용까지 비교 (되돌리기·장비 변경 뒤 오래된 공정이 남는 것 방지)
         const sig = o => { const def = P.OPS.get(o.type); return [o.type, o.toolNo, P.r3(+o.depth), o.depthMode, !!o.thru, P.r3(+o.brk), P.r3(+o.q), P.r3(+o.r), P.r3(+o.dwell), !!o.auto].concat(def && def.params ? Object.keys(def.params).map(k => typeof def.params[k] === 'number' ? P.r3(+o[k]) : JSON.stringify(o[k] === undefined ? null : o[k])) : []).join('|'); }; // [V0.4·V0.5] 밀링 매개변수(형상 포함) 모두 비교
@@ -16624,6 +16650,8 @@ DEALINGS IN THE SOFTWARE.
           d.settings.grid = Object.assign({ show: true, step: 5, snap: true }, d.settings.grid || {});
           // [V0.6] 가공 기록 (NC 저장·작업 결과): 지우지 않고 쌓음 (최근 3000건)
           d.records = Array.isArray(d.records) ? d.records.slice(-3000).map(r => { const o = {}; ['at', 'kind', 'project', 'machine', 'file', 'hash', 'by', 'result', 'note', 'kinds'].forEach(k => { o[k] = String(r && r[k] !== undefined ? r[k] : '').slice(0, k === 'note' ? 300 : 120); }); o.test = !!(r && r.test); o.lines = Math.max(0, Math.round(Number(r && r.lines) || 0)); return o; }) : [];
+          // [V1 재검증] 전체 NC 저장 때의 포켓 지문 (프로젝트 id|그룹 id → 지문). 프로젝트 밖에 두어 되돌리기·다시 하기로 지워지지 않게
+          d.cutRefs = d.cutRefs && typeof d.cutRefs === 'object' && !Array.isArray(d.cutRefs) ? Object.fromEntries(Object.entries(d.cutRefs).filter(e => typeof e[1] === 'string').slice(-5000).map(e => [String(e[0]).slice(0, 100), e[1].slice(0, 16)])) : {};
           return d;
         }
       } catch (e) { toast('저장 데이터를 읽지 못해 새로 시작합니다. (기존 데이터는 보존: ' + DB_KEY + '.broken)', 'err'); lsSet(DB_KEY + '.broken', raw); }
@@ -17365,7 +17393,7 @@ DEALINGS IN THE SOFTWARE.
   'use strict';
   const C = window.PCAM;
   const CHANGELOG = [
-    { v: 'V1', d: C.BUILD_DATE, items: ['버전 이름을 V1, V2 … 로 바꿈 — 파일 이름(pureun-ai-cam_V1.html)·창 제목·화면 머리글·NC 주석에 표시', '치수 보정: 가공 뒤 재 보니 포켓이 작으면 잰 값을 넣어 그 면(X+·X−·Y+·Y−·바닥)만 더 깎기. [보정 가공만 NC 로]를 누르면 보정한 포켓의 정삭만 나가는 NC (원래 가공 상태를 이어받아 독립 검증)', '아래쪽 더 깎기(공구 마모 보정): 닳은 엔드밀로 측벽 아래가 덜 깎이는 것을 맨 아래 0.01~0.05mm 더 깎아 보정', '직각 코너 만들기에 [엔드밀 돌면서 파기] 추가 — 작은 원을 돌며 내려가 공구 부담이 적음. 코너 처리는 그림 단추로', '코너 R 을 모서리마다 다르게 (2×2 칸 + 그림)', '정삭 순서 선택: 바닥 먼저 / 측벽 먼저', '새 프로젝트는 목록 순서대로 NC (목록 머리글에 실제 순서 방식 표시)', '숫자 칸: 0,2 처럼 쉼표로 넣어도 0.2 로 읽음(예전엔 2), 마우스 휠·화살표로 값이 몰래 바뀌지 않음', 'G코드 첫 공구 바탕색이 오류 바탕색과 같아 오류처럼 보이던 것 수정, "먼저 가공된 바닥 기준" 안내는 한 줄로', '산업 디자인·시각 디자인 전문가 6명의 검토 반영 (나머지 화면 정리는 V2 에서)'] },
+    { v: 'V1', d: C.BUILD_DATE, items: ['버전 이름을 V1, V2 … 로 바꿈 — 파일 이름(pureun-ai-cam_V1.html)·창 제목·화면 머리글·NC 주석에 표시', '치수 보정: 가공 뒤 재 보니 포켓이 작으면 잰 값을 넣어 그 면(X+·X−·Y+·Y−·바닥)만 더 깎기. [보정 가공만 NC 로]를 누르면 보정한 포켓의 정삭만 나가는 NC (원래 가공 상태를 이어받아 독립 검증)', '아래쪽 더 깎기(공구 마모 보정): 닳거나 휘는 엔드밀로 측벽 아래가 덜 깎이는 것을 맨 아래 단 0.01~0.05mm 더 바깥으로 깎아 보정 (새 공구라면 벽 전체가 그만큼 커질 수 있음)', '직각 코너 만들기에 [엔드밀 돌면서 파기] 추가 — 작은 원을 돌며 내려가 공구 부담이 적음. 코너 처리는 그림 단추로', '코너 R 을 모서리마다 다르게 (2×2 칸 + 그림)', '정삭 순서 선택: 바닥 먼저 / 측벽 먼저', '새 프로젝트는 목록 순서대로 NC (목록 머리글에 실제 순서 방식 표시)', '숫자 칸: 0,2 처럼 쉼표로 넣어도 0.2 로 읽음(예전엔 2), 마우스 휠·화살표로 값이 몰래 바뀌지 않음', 'G코드 첫 공구 바탕색이 오류 바탕색과 같아 오류처럼 보이던 것 수정, "먼저 가공된 바닥 기준" 안내는 한 줄로', '산업 디자인·시각 디자인 전문가 6명의 검토 반영 (나머지 화면 정리는 V2 에서)', '안전 검토 반영: 보정을 넣은 뒤 포켓의 다른 값이 바뀌면 보정 가공 NC 를 막음 · 모따기가 모서리별 R 도 따라감 · 보정 가공은 원래와 같은 공구로 · 아래쪽 더 깎기를 켜면 정삭은 바닥 먼저 · 1,000 처럼 쉼표 뒤 숫자 3개는 받지 않음'] },
     { v: 'V0.11', d: C.BUILD_DATE, items: ['3D 시뮬레이션: 공구가 주축 상태를 따라 회전 — 주축이 돌 때만 돌고(M03), 멈추면 서서히 멈춤(M05), 탭은 빠질 때 반대로. 회전수가 높을수록 빠르게 (⋯ 메뉴에서 끌 수 있음)', '시뮬레이션과 G코드 연동: 재생하면 G코드 창이 지금 실행 중인 줄을 표시하며 따라 내려감. G코드 창에서 줄 클릭·방향키(↑ ↓ PageUp PageDown Home End)로 옮기면 3D 도 그 줄까지 가공된 상태로', 'G코드 수정 화면이 보기 화면과 같은 모습: 같은 글씨·색 구분·공구별 바탕색. 보던 줄에서 바로 수정, 커서를 둔 줄까지 3D 표시', '[수정 중] 표시와 [수정 완료] 버튼: 다 고치면 [수정 완료] → 재검증을 통과하면 수정 화면에서 나가고 고친 G코드를 색 보기로 (오류가 있으면 수정 화면에 남음)', '공구 미리 보기: 공구 줄을 펼치면 왼쪽에 공구 그림, 오른쪽에서 값 수정 — 직경·날장·선단각·돌출 등을 치는 대로 그림이 바뀜 (목록에도 작은 그림)', '2D 단면도: 가로(A–A)는 아래에, 세로(B–B)는 오른쪽 옆 창에 — 방향을 바꾸면 자리도 바뀌고 평면도는 가려지지 않게 맞춰짐', '가공 계산(NC)과 수정본 재검증 규칙은 V0.10 과 같음 (화면만 변경)'] },
     { v: 'V0.10', d: '2026-11-29', items: ['모따기가 포켓·윤곽의 모양을 따라가기: 크기·위치를 바꾸면 모따기도 같이 바뀜 (모따기의 [따라갈 가공], 가공 메뉴 [이 모양에 모따기 추가])', '가공 순서 자동 정리: 포켓·윤곽 벽에 걸친 구멍은 먼저 뚫음 — 오류·경고 대신 부드러운 [권장] 안내와 한 번에 고치는 버튼', '이미 깎인 곳은 빠르게 지나가기(선택): 앞 공정이 깎아 낸 곳을 지나는 직선 이동만 이송을 올림. 독립 검증기가 다시 확인', '포켓 코너 처리 선택: 드릴로 먼저 뚫기 / 엔드밀로 코너 파기(바닥보다 조금 더)', '새 기능을 쓰지 않으면 NC 는 V0.9 와 같음'] },
     { v: 'V0.9', d: '2026-11-29', items: ['G코드 보기: 낱말 종류별 색(급속·직선·원호·사이클·M·T…), 공구마다 다른 연한 바탕색, 공정을 골라서 그 부분만 보기', '3D: 고른 공정만 재생(하나·여러 개), 공구 종류별 색·모양(페이스 커터는 노란 몸통 + 인서트), 단면 보기 앞(Y)·옆(X)·모서리 ¼, 2D 단면도 가로·세로', '글꼴 Pretendard 내장, 단어 단위 줄바꿈·넉넉한 줄 간격, 차분한 색(초록·주황·빨강), 펼친 줄마다 구역 바탕색', '공구 목록: 사용 중인 공구 먼저 보기·번호순 보기, 사용 중 줄 바탕색, 같은 번호·같은 공구 표시', '완성된 예제 프로젝트(평면·포켓·구멍·탭·모따기) — [프로젝트] → [예제 열어 보기]', '도움말·용어집·안전 수칙·작업지시서 글 정리', '가공 계산(NC)은 V0.8 과 같음'] },
@@ -18440,7 +18468,7 @@ DEALINGS IN THE SOFTWARE.
         '<div class="row">' + u.btn(ico('i-r-props') + '잰 값으로 보정하기…', () => openFixDlg(g), 'primary', 'id="btnFixOpen"') + '</div>';
       return h;
     }
-    if (sp.fixRef && sp.fixRef !== C.pocketFixRef(g, machine(), P.stock)) h += '<div class="note error" data-sec="fixstale">✖ 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공 NC 는 막힙니다 — 값을 되돌리거나, 다시 깎았다면 다시 재서 보정을 다시 적용하세요.</div>';
+    if (sp.fixRef && sp.fixRef !== C.pocketFixRef(g, machine(), P.stock, P)) h += '<div class="note error" data-sec="fixstale">✖ 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공 NC 는 막힙니다 — 값을 되돌리거나, 다시 깎았다면 다시 재서 보정을 다시 적용하세요.</div>';
     h += '<div class="fixsum">' + fixPlan(sp, fx) + '<div><b class="big">' + esc(C.pocketFixText(fx)) + ' mm 더 깎기</b>' +
       '<small>' + (P.settings.fixRun ? 'NC 에는 <b>보정한 포켓의 정삭만</b> 나갑니다 (원래 치수로 깎은 상태를 이어받아 검증).' : '지금 NC 는 <b>전체 프로그램에 보정을 반영</b>한 것입니다 (다음 제품부터 이 치수로). 이미 깎은 제품을 고치려면 아래 [보정 가공만 NC 로]를 누르세요.') + '</small></div></div>' +
       '<div class="row wrap">' + u.btn('보정 고치기…', () => openFixDlg(g), 'sm', 'id="btnFixOpen"') + u.btn('보정 지우기', () => mutate(() => { C.FIX_KEYS.forEach(k => { sp[k] = 0; }); sp.fixRef = ''; }), 'sm') +
@@ -18489,6 +18517,16 @@ DEALINGS IN THE SOFTWARE.
         (circ ? '<div class="fxgrid c">' + f('d', '지름') + f('z', '바닥') + '</div>' : '<div class="fxgrid">' + '<div class="fyp">' + f('yp', 'Y+ 벽') + '</div><div class="fxm">' + f('xm', 'X− 벽') + '</div><div class="fpic">' + fixPlan(sp, Object.assign({}, D.d, { d: 0 }), 150, 96) + '</div><div class="fxp">' + f('xp', 'X+ 벽') + '</div><div class="fym">' + f('ym', 'Y− 벽') + '</div><div class="fz">' + (sp.thru ? '' : f('z', '바닥')) + '</div></div>');
       ['xp', 'xm', 'yp', 'ym', 'd', 'z'].forEach(k => { const v = +D.d[k] || 0; res[k] = v; if (v < -1e-9) errs.push('더 깎을 양은 0 이상만 넣습니다 (이미 크게 깎인 곳은 고칠 수 없음).'); else if (v > (C.FIX_MAX || 0.5) + 1e-9) errs.push(uf(v) + 'mm 는 너무 큽니다 (한 곳 ' + (C.FIX_MAX || 0.5) + 'mm 이하). 0.05 를 5 로 넣지 않았는지 확인하세요.'); else if (v > 0.1 + 1e-9) warns.push(uf(v) + 'mm 는 보통보다 큽니다. 잰 값을 한 번 더 확인하세요.'); });
     }
+    // [V1 재검증] 마지막으로 저장(가공)한 NC 또는 앞서 넣은 보정 이후 포켓 값이 바뀌었으면: 바뀐 값으로 다시 깎은 제품일 때만 적용 (확인 체크)
+    const nowRef = C.pocketFixRef(g, machine(), P.stock, P), cut = (DB.cutRefs || {})[cutKey(g)] || '';
+    const savedAny = !cut && !sp.fixRef && (DB.records || []).some(r => r.kind === 'save' && r.project === P.name); // 이 프로젝트 NC 를 저장한 적은 있는데 이 포켓 기록은 없음
+    const why = sp.fixRef && sp.fixRef !== nowRef ? '앞서 보정을 넣은 뒤 이 포켓의 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다.' : cut && cut !== nowRef ? '마지막으로 NC 를 저장한 뒤 이 포켓의 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다 (되돌리기로 바꾼 것 포함).' : savedAny ? '이 프로젝트의 NC 를 저장한 기록은 있지만, 이 포켓을 어떤 값으로 깎았는지는 기록이 없습니다.' : '';
+    if (why) {
+      body += '<div class="note warn" data-sec="fixchanged">⚠ ' + why + ' 잰 제품이 <b>지금 값으로 깎은 것</b>일 때만 적용하세요. ' + u.check(D.ack, v => { D.ack = v; re(); }, '지금 값으로 깎은 제품을 쟀습니다') + '</div>';
+      if (!D.ack) errs.push('지금 값으로 깎은 제품인지 확인 체크를 해야 적용됩니다.');
+    } else if (!cut && !sp.fixRef) body += '<p class="fixintro"><small>이 앱에서 전체 NC 를 저장한 기록이 없어, 지금 값으로 깎았다고 보고 기록합니다.</small></p>';
+    // [V1 재검증] 깊이 기준 '자동'에서 다른 가공(평면·바깥 포켓) 바닥 위에 놓인 포켓: 깊이는 그 바닥에서 잰 값 → 바깥 바닥 보정은 이 포켓 바닥도 같이 내림
+    if (!sp.thru && P.settings.depthRef === 'auto' && S.V && S.V.plan && S.V.plan.steps.some(s => s.ref && s.refs.some(r => r.gid === g.id))) body += '<div class="note info" data-sec="fixbase">ⓘ 이 포켓의 깊이는 <b>먼저 깎은 바닥(평면·바깥 포켓)에서</b> 잰 값입니다. 깊이 잰 값도 그 바닥에서 재어 넣으세요. 바깥 포켓에 바닥 보정을 넣으면 이 포켓 바닥도 그만큼 같이 내려갑니다.</div>';
     if (cur.any) body += '<div class="note info">지금 들어 있는 보정: <b>' + esc(C.pocketFixText(cur)) + '</b> ' + u.check(D.add, v => { D.add = v; re(); }, '여기에 더하기 (보정 가공을 이미 한 번 하고 다시 쟀을 때)') + '</div>';
     fin = {}; ['xp', 'xm', 'yp', 'ym', 'd', 'z'].forEach(k => { fin[k] = r4((D.add ? cur[k] : 0) + Math.max(0, res[k])); });
     if (['xp', 'xm', 'yp', 'ym', 'd', 'z'].some(k => fin[k] > (C.FIX_MAX || 0.5) + 1e-9)) errs.push('더한 보정이 한 곳 ' + (C.FIX_MAX || 0.5) + 'mm 를 넘습니다. 잰 값을 다시 확인하세요 (보정 가공으로 고칠 수 있는 양을 넘음).'); // [V1 검토]
@@ -18501,7 +18539,7 @@ DEALINGS IN THE SOFTWARE.
     openDlg('치수 보정 · ' + g.name, build, u2 => u2.btn('취소', () => { S.fixD = null; closeDlg($('#dlg2')); }, '') +
       u2.btn('확인 — 적용', () => {
         if (errs.length) { beep(); toast('빨간 줄을 고쳐야 적용됩니다.', 'err'); return; }
-        mutate(() => { sp.fixXp = fin.xp; sp.fixXm = fin.xm; sp.fixYp = fin.yp; sp.fixYm = fin.ym; sp.fixD = fin.d; sp.fixZ = fin.z; sp.fixRef = txt ? C.pocketFixRef(g, machine(), P.stock) : ''; }); // [V1 검토] 지금 값 = 깎은 상태로 기록
+        mutate(() => { sp.fixXp = fin.xp; sp.fixXm = fin.xm; sp.fixYp = fin.yp; sp.fixYm = fin.ym; sp.fixD = fin.d; sp.fixZ = fin.z; sp.fixRef = txt ? C.pocketFixRef(g, machine(), P.stock, P) : ''; }); // [V1 검토] 지금 값 = 깎은 상태로 기록
         S.fixD = null; closeDlg($('#dlg2'));
         toast(txt ? '보정을 넣었습니다: ' + txt + 'mm 더 깎기. 이미 깎은 제품을 고치려면 [보정 가공만 NC 로]를 누르세요.' : '보정을 지웠습니다.', 'ok');
       }, 'primary', 'id="btnFixOk"' + (errs.length ? ' aria-disabled="true"' : '')), { second: true, narrow: true });
@@ -19236,6 +19274,14 @@ DEALINGS IN THE SOFTWARE.
     function fallback() { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('복사 실패: 직접 선택하여 복사하세요.', 'err'); } ta.remove(); }
   }
   function ncFileName(ds) { return (ds.test ? 'TEST_' : '') + 'O' + String(P.programNo).padStart(4, '0') + '_' + (C.ncText(P.name, 20).replace(/[^A-Z0-9_-]+/g, '_') || 'PROGRAM') + (fixMode() ? '_FIX' : '') + (S.nc.edited ? '_EDIT' : '') + '.nc'; } // [V1] 보정 가공은 _FIX
+  // [V1 재검증] 전체 프로그램 NC 를 저장할 때 포켓마다 '이 값으로 깎음' 지문(cutRef)을 남김 → 보정 창이 그 뒤 값이 바뀌었는지 알려 줌
+  //   지문은 프로젝트 밖(DB.cutRefs)에 둔다: 되돌리기·다시 하기는 프로젝트만 바꾸므로 기록이 지워지지 않음
+  const cutKey = g => P.id + '|' + g.id;
+  function stampCut() {
+    if (fixMode() || S.nc.edited) return;
+    const m = machine(); DB.cutRefs = DB.cutRefs || {};
+    P.groups.forEach(g => { if (g.spec && g.spec.kind === 'pocket' && g.holes.length) DB.cutRefs[cutKey(g)] = C.pocketFixRef(g, m, P.stock, P); });
+  }
   // [V0.6] 가공 기록 추가 (지우지 않음)
   function addRecord(r) {
     DB.records = (DB.records || []).concat([Object.assign({ at: new Date().toISOString().slice(0, 16).replace('T', ' '), project: P.name, machine: machine().name }, r)]).slice(-3000);
@@ -19285,7 +19331,7 @@ DEALINGS IN THE SOFTWARE.
         if (!chkOk() || !still()) return;
         const name = fileName();
         downloadText(name, text.replace(/\r?\n/g, '\r\n') + '\r\n', 'text/plain');
-        addRecord({ kind: 'save', file: name, hash, test: !!ds.test, lines: text.split('\n').length, kinds });
+        stampCut(); addRecord({ kind: 'save', file: name, hash, test: !!ds.test, lines: text.split('\n').length, kinds });
         S.flow.saved = hash; closeDlg(); toast(name + ' 저장 · 가공 기록에 남김', 'ok'); renderAll();
       }, tooBig ? '' : 'primary'));
   }
@@ -19305,7 +19351,7 @@ DEALINGS IN THE SOFTWARE.
       out.push({ name: baseName.replace(/(\.[a-z]+)$/i, '') + '_' + String(k + 1).padStart(2, '0') + '_T' + String(t.no).padStart(2, '0') + '.nc', text: g.text, hash: g.hash, lines: g.lines, o: p2.programNo });
     }
     out.forEach((f, k) => setTimeout(() => { downloadText(f.name, f.text.replace(/\r?\n/g, '\r\n') + '\r\n', 'text/plain'); addRecord({ kind: 'save', file: f.name + ' (O' + f.o + ')', hash: f.hash, test: !!ds.test, lines: f.lines, kinds: [...new Set(parts[k].steps.map(s => s.type))].join(',') }); }, k * 450));
-    S.flow.saved = S.nc.hash; closeDlg();
+    stampCut(); saveDB(); S.flow.saved = S.nc.hash; closeDlg();
     toast('공구별 NC ' + out.length + '개를 저장합니다 (O' + P.programNo + '~O' + (P.programNo + out.length - 1) + '). 브라우저가 여러 파일 받기를 물으면 허용하세요.', 'ok');
     setTimeout(renderAll, out.length * 450 + 100);
   }
@@ -19757,7 +19803,7 @@ DEALINGS IN THE SOFTWARE.
     return p;
   }
   function openSample() { const n = sampleProject(); DB.projects[n.id] = n; switchProject(n.id); closeDlg(); const ne = S.V ? S.V.issues.filter(i => i.level === 'error').length : 0; if (ne) toast('예제를 열었습니다. 지금 장비에 없는 공구가 있어 그대로는 NC 를 만들 수 없습니다 — 왼쪽 가공을 눌러 [공구 추가]를 눌러 주세요.', 'warn'); else toast('예제를 열었습니다. 왼쪽 가공을 눌러 값을 바꿔 보세요.', 'ok'); }
-  function dupProject(p) { const c = C.normalizeProject(C.clone(p)); c.id = C.uid('p'); c.name = p.name + ' 복사'; c.updatedAt = new Date().toISOString(); DB.projects[c.id] = c; saveDB(true); openProjects(); }
+  function dupProject(p) { const c = C.normalizeProject(C.clone(p)); c.id = C.uid('p'); c.name = p.name + ' 복사'; c.updatedAt = new Date().toISOString(); DB.projects[c.id] = c; Object.keys(DB.cutRefs || {}).forEach(k => { if (k.indexOf(p.id + '|') === 0) DB.cutRefs[c.id + k.slice(p.id.length)] = DB.cutRefs[k]; }); saveDB(true); openProjects(); } // [V1 재검증] NC 저장 때의 포켓 지문도 복사본으로
   function delProject(p) {
     if (Object.keys(DB.projects).length < 2) return toast('프로젝트는 최소 1개 필요합니다.', 'err');
     if (!confirm('"' + p.name + '" 프로젝트를 삭제할까요? 되돌릴 수 없습니다.')) return;

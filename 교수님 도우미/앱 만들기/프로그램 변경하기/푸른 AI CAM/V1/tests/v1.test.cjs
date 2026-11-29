@@ -103,13 +103,15 @@ test('보정 가공 모드: 보정한 포켓의 정삭만 출력, 원래 치수 
   add(p, m, '구멍', C.newHoleSpec('drill', { dia: 9, depth: 12 }), [[15, 15]]);
   const gP = add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 1, depth: 6, corner: 'mill', cornerHow: 'helix', wear: 0.02, fixXp: 0.03, fixYp: 0.05, fixYm: 0.05, fixZ: 0.02 }), [[75, 50]]);
   add(p, m, 'P2', C.newPocketSpec({ shape: 'rect', w: 20, h: 20, cr: 6, depth: 4 }), [[20, 70]]);
-  gP.spec.fixRef = C.pocketFixRef(gP, m, p.stock); // 화면의 [확인 — 적용]이 하는 일: 지금 값 = 깎은 상태로 기록
+  gP.spec.fixRef = C.pocketFixRef(gP, m, p.stock, p); // 화면의 [확인 — 적용]이 하는 일: 지금 값 = 깎은 상태로 기록
   p.settings.fixRun = true;
   assert.equal(C.projectHasFix(p), true);
   const fp = C.fixProjects(p, m);
-  assert.equal(fp.run.groups.length, 1, '보정값 있는 포켓만');
-  assert.deepEqual(fp.run.groups[0].ops.map(o => o.type), ['pocketFloor', 'pocketWall', 'pocketCorner']);
-  assert.ok(fp.run.groups[0].ops.filter(o => o.type !== 'pocketCorner').every(o => o.fixRun === 1), '보정 공정 표시');
+  const fg = fp.run.groups.filter(g => !g.refOnly);
+  assert.equal(fp.n, 1); assert.equal(fg.length, 1, '보정값 있는 포켓만 (나머지는 기준면 계산용 refOnly)');
+  assert.deepEqual(fp.run.groups.map(g => !!g.refOnly), [true, false, true]);
+  assert.deepEqual(fg[0].ops.map(o => o.type), ['pocketFloor', 'pocketWall', 'pocketCorner']);
+  assert.ok(fg[0].ops.filter(o => o.type !== 'pocketCorner').every(o => o.fixRun === 1), '보정 공정 표시');
   assert.equal(fp.base.groups.length, 3);
   assert.ok(Math.abs(fp.base.groups[1].ops.find(o => o.type === 'pocketWall').w - 60) < 1e-9, '원래 치수');
   const rb = run(fp.base, m); assert.equal(rb.v.errors.length, 0);
@@ -122,7 +124,7 @@ test('보정 가공 모드: 보정한 포켓의 정삭만 출력, 원래 치수 
   assert.ok(raw.v.errors.length > 0, '이어받지 않으면(생소재) 수직 하강으로 차단');
   // 보정값이 없으면 보정 가공에서 빠짐
   const q = mkProject(); add(q.p, q.m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 6, depth: 6 }), [[75, 50]]);
-  assert.equal(C.fixProjects(q.p, q.m).run.groups.length, 0); assert.equal(C.projectHasFix(q.p), false);
+  assert.equal(C.fixProjects(q.p, q.m).n, 0); assert.equal(C.projectHasFix(q.p), false);
 });
 
 test('마모 보정: 측벽을 단으로 나누고 아래로 갈수록 더 깎음 (맨 아래 +0.02, 맨 위 단은 그보다 적게), 검증 통과', () => {
@@ -203,7 +205,7 @@ test('[V1 검토] 보정 가공 안전: 깎은 뒤 값이 바뀌면 차단 · �
   const mk = (extra, mods) => {
     const { m, p } = mkProject(); if (mods) mods(m, p);
     const g = add(p, m, 'P', C.newPocketSpec(Object.assign({ shape: 'rect', w: 60, h: 40, cr: 6, depth: 6, fixXp: 0.04, fixZ: 0.02 }, extra)), [[75, 50]]);
-    g.spec.fixRef = C.pocketFixRef(g, m, p.stock); p.settings.fixRun = true; return { m, p, g };
+    g.spec.fixRef = C.pocketFixRef(g, m, p.stock, p); p.settings.fixRun = true; return { m, p, g };
   };
   const both = o => { const fp = C.fixProjects(o.p, o.m), rb = run(fp.base, o.m), rr = run(fp.run, o.m, rb.v && rb.v.carry); return { fp, rb, rr }; };
   // 정상
@@ -219,7 +221,7 @@ test('[V1 검토] 보정 가공 안전: 깎은 뒤 값이 바뀌면 차단 · �
   for (const w of [7.9, 10.5, 13, 13.2]) { // 보정 치수(+0.5)라면 한 단계 큰 공구가 골라지는 폭
     o = mk({ w, h: w, cr: 0, fixXp: 0.3, fixXm: 0.2, fixYp: 0.3, fixYm: 0.2, fixZ: 0 });
     const fp = C.fixProjects(o.p, o.m), bt = fp.base.groups[0].ops.find(x => /^pocket/.test(x.type)).toolNo;
-    fp.run.groups[0].ops.forEach(x => assert.equal(x.toolNo, bt, '폭 ' + w + ': 원래 공구 T' + bt));
+    fp.run.groups.filter(g => !g.refOnly)[0].ops.forEach(x => assert.equal(x.toolNo, bt, '폭 ' + w + ': 원래 공구 T' + bt));
   }
   // 생소재 기준 검증은 보정 가공 NC 를 통과시키지 않음 (헬리컬 미지원 장비도)
   o = mk({}, m => { m.helical = false; }); r = both(o);
@@ -249,4 +251,67 @@ test('[V1 검토] 마모 보정을 켜면 정삭은 바닥 먼저 (측벽 먼저
   assert.deepEqual(g.ops.map(o => o.type), ['pocketRough', 'pocketFloor', 'pocketWall']);
   const r = run(p, m); assert.equal(r.errs.length, 0); assert.equal(r.v.errors.length, 0);
   assert.ok(C.planPocketSpec(g.spec, m, p.stock).notes.some(n => /바닥 먼저/.test(n.msg)), '바닥 먼저로 바꾼 이유 안내');
+});
+
+test('[V1 재검증] 깊이 기준 자동: 평면 아래·포켓 안 포켓의 보정 가공이 원래와 같은 기준 높이에서 (기준면 그룹은 NC 에 안 나옴) · 평면 깊이를 바꾸면 차단', () => {
+  const zFin = t => { let z = 0; t.split('\n').forEach(l => { const mz = /^G0?[123] .*Z(-?[\d.]+)/.exec(l); if (mz && +mz[1] < z) z = +mz[1]; }); return z; };
+  const cases = [
+    ['평면 0.5 + 포켓 5', (p, m) => { const f = C.newGroup('F', 0); f.spec = C.newMillSpec('face', { depth: 0.5 }); f.holes = [{ id: 'f', x: 75, y: 50 }]; C.applyHoleSpec(f, m, p.stock); p.groups.push(f); return add(p, m, 'P', C.newPocketSpec({ w: 40, h: 30, cr: 5, depth: 5, fixXp: 0.1, fixZ: 0.05 }), [[75, 50]]); }, -5.55, /FACE/],
+    ['바깥 포켓 3 + 안쪽 포켓 4', (p, m) => { add(p, m, 'O', C.newPocketSpec({ w: 60, h: 50, cr: 6, depth: 3 }), [[75, 50]]); return add(p, m, 'P', C.newPocketSpec({ w: 30, h: 20, cr: 5, depth: 4, fixXp: 0.1, fixZ: 0.05 }), [[75, 50]]); }, -7.05, /POCKET ROUGH/]
+  ];
+  for (const [name, setup, zWant, notIn] of cases) {
+    const { m, p } = mkProject(); p.settings.depthRef = 'auto'; const g = setup(p, m);
+    g.spec.fixRef = C.pocketFixRef(g, m, p.stock, p); p.settings.fixRun = true;
+    const fp = C.fixProjects(p, m); assert.equal(fp.n, 1);
+    const rb = run(fp.base, m), rr = run(fp.run, m, rb.v.carry);
+    assert.equal(rr.errs.length, 0, name + ' ' + rr.errs.map(e => e.msg).join('|')); assert.equal(rr.v.errors.length, 0, name + ' ' + rr.v.errors.map(e => e.msg).join('|'));
+    assert.ok(Math.abs(zFin(rr.g.text) - zWant) < 0.002, name + ': 보정 바닥 Z ' + zFin(rr.g.text) + ' (원하는 값 ' + zWant + ')');
+    assert.doesNotMatch(rr.g.text, notIn, name + ': 기준면 그룹은 보정 NC 에 나오지 않음');
+    assert.equal(rr.V.plan.steps.every(s => s.refs.every(r => r.gid === g.id)), true);
+  }
+  // 깎은 뒤 평면 깊이를 바꾸면(기준면이 달라짐) 보정 가공 차단
+  const { m, p } = mkProject(); p.settings.depthRef = 'auto'; const g = cases[0][1](p, m);
+  g.spec.fixRef = C.pocketFixRef(g, m, p.stock, p); p.settings.fixRun = true;
+  p.groups[0].spec.depth = 0.8; C.applyHoleSpec(p.groups[0], m, p.stock);
+  const fp = C.fixProjects(p, m), rr = run(fp.run, m, run(fp.base, m).v.carry);
+  assert.ok(rr.errs.some(e => /다른 값.*바뀌었습니다/.test(e.msg)), '평면 깊이 변경 → 차단');
+});
+
+test('[V1 재검증] 선가공 구멍 진입 포켓의 바닥 보정 0.3~0.5: 보정 가공은 헬리컬로 들어가 검증 통과 (구멍 자리 수직 하강 없음)', () => {
+  for (const fz of [0.1, 0.3, 0.45]) {
+    const { m, p } = mkProject();
+    const g = add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 50, h: 36, cr: 6, depth: 6, entry: 'drill', fixXp: 0.05, fixZ: fz }), [[75, 50]]);
+    g.spec.fixRef = C.pocketFixRef(g, m, p.stock, p); p.settings.fixRun = true;
+    const fp = C.fixProjects(p, m), rb = run(fp.base, m), rr = run(fp.run, m, rb.v.carry);
+    assert.ok(fp.run.groups[0].ops.every(o => o.entry !== 'drill'));
+    assert.equal(rr.errs.length, 0, fz + ' ' + rr.errs.map(e => e.msg).join('|')); assert.equal(rr.v.errors.length, 0, fz + ' ' + rr.v.errors.map(e => e.line + ':' + e.msg).join('|'));
+  }
+});
+
+test('[V1 재검증] fixRef 는 저장·불러오기에서 유지되고, 지문 계산에는 들어가지 않음', () => {
+  const { m, p } = mkProject(); const g = add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 6, depth: 6 }), [[75, 50]]);
+  const r0 = C.pocketFixRef(g, m, p.stock, p); g.spec.fixRef = r0;
+  assert.equal(C.pocketFixRef(g, m, p.stock, p), r0, 'fixRef 를 넣어도 지문은 같음');
+  const n = C.normalizeProject(JSON.parse(JSON.stringify(p))); assert.equal(n.groups[0].spec.fixRef, r0);
+  g.spec.depth = 7; assert.notEqual(C.pocketFixRef(g, m, p.stock, p), r0);
+});
+
+test('[V1 재검증] 정삭 한 번에 + 코너 파기: 원래 프로그램에 코너 파기가 없으면 보정 가공에도 넣지 않음 · 바깥·안쪽 포켓 둘 다 보정해도 넣는 순서와 상관없이 통과', () => {
+  { const { m, p } = mkProject();
+    const g = add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 0, depth: 6, finishMode: 'both', corner: 'mill', fixXp: 0.05 }), [[75, 50]]);
+    g.spec.fixRef = C.pocketFixRef(g, m, p.stock, p); p.settings.fixRun = true;
+    const fp = C.fixProjects(p, m), hasBase = fp.base.groups[0].ops.some(o => o.type === 'pocketCorner'), hasRun = fp.run.groups[0].ops.some(o => o.type === 'pocketCorner');
+    assert.equal(hasRun, hasBase, '원래 ' + hasBase + ' / 보정 ' + hasRun);
+    const rb = run(fp.base, m), rr = run(fp.run, m, rb.v.carry);
+    const vP = C.verifyNC(rr.g.text, Object.assign(ctxOf(p, m, rr.g, rb.v.carry), { pockets: C.pocketRegions(p, m) })); // 화면과 같은 영역(전체 프로젝트)
+    assert.equal(rr.errs.length, 0, rr.errs.map(e => e.msg).join('|')); assert.equal(vP.errors.length, 0, vP.errors.map(e => e.msg).join('|')); }
+  for (const order of [['O', 'I'], ['I', 'O']]) {
+    const { m, p } = mkProject(); p.settings.depthRef = 'auto';
+    const go = add(p, m, 'O', C.newPocketSpec({ w: 60, h: 50, cr: 6, depth: 3 }), [[75, 50]]), gi = add(p, m, 'I', C.newPocketSpec({ w: 30, h: 20, cr: 5, depth: 4 }), [[75, 50]]);
+    const fixIt = { O: () => { Object.assign(go.spec, { fixXp: 0.05, fixZ: 0.1 }); go.spec.fixRef = C.pocketFixRef(go, m, p.stock, p); }, I: () => { Object.assign(gi.spec, { fixXp: 0.05, fixZ: 0.05 }); gi.spec.fixRef = C.pocketFixRef(gi, m, p.stock, p); } };
+    order.forEach(k => { fixIt[k](); p.groups.forEach(g => C.applyHoleSpec(g, m, p.stock)); });
+    p.settings.fixRun = true;
+    const fp = C.fixProjects(p, m), rb = run(fp.base, m), rr = run(fp.run, m, rb.v.carry);
+    assert.equal(rr.errs.length, 0, order.join('→') + ' ' + rr.errs.map(e => e.msg).join('|')); assert.equal(rr.v.errors.length, 0, order.join('→') + ' ' + rr.v.errors.map(e => e.msg).join('|'));
+  }
 });

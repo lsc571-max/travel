@@ -85,10 +85,12 @@
     if (fx.any && toNum(spec.draft, 0) + toNum(spec.topR, 0) + toNum(spec.floorR, 0) > 1e-6) notes.push({ level: 'error', block: true, msg: '구배·R 이 있는 측벽에는 면별 보정을 쓰지 않습니다.' });
     if (fixRun && !fx.any) return { ops: [], notes: [{ level: 'info', msg: '보정값이 없어 보정 가공에서 뺍니다.' }], missing, spec: spec0, fix: fx };
     // [V1 검토] 보정 가공은 원래 가공과 같은 공구로 (치수가 커져 더 큰 공구가 골라지면 모서리 R·잔삭 상태가 달라짐)
-    if (fixRun && !(spec.toolNo > 0)) {
+    let baseOps = null; // [V1 재검증] 원래(보정 0) 공정 — 같은 공구, 원래 있던 코너 파기만
+    if (fixRun) {
       const s0 = Object.assign({}, spec); FIX_KEYS.forEach(k => { s0[k] = 0; });
-      const bop = planPocketSpec(s0, machine, stock).ops.find(o => /^pocket(Rough|Semi|Finish|Floor|Wall)$/.test(o.type));
-      if (bop) spec = Object.assign({}, spec, { toolNo: bop.toolNo });
+      baseOps = planPocketSpec(s0, machine, stock).ops;
+      const bop = baseOps.find(o => /^pocket(Rough|Semi|Finish|Floor|Wall)$/.test(o.type));
+      if (bop && !(spec.toolNo > 0)) spec = Object.assign({}, spec, { toolNo: bop.toolNo });
     }
     if (fx.any) {
       // 보정한 치수로 포켓을 다시 정의 (원래 입력값은 spec 에 그대로 두고, 공정에만 반영)
@@ -151,10 +153,12 @@
       else if (wear > 0 && (!spec.finish || spec.finishMode !== 'split' || !spec.finishWall || prof)) notes.push({ level: 'warn', msg: '마모 보정은 정삭을 [바닥·측벽 따로]로 하고 측벽 정삭을 켰을 때만 씁니다 (지금은 쓰지 않음).' });
       if (fixRun) {
         // [V1] 보정 가공: 원래 치수로 이미 깎인 포켓 → (바닥을 더 깎을 때) 바닥 정삭 → 측벽 정삭 → (코너 파기를 쓰던 포켓) 코너 파기
+        // [V1 검토] 선가공 구멍 진입이던 포켓: 보정 가공은 구멍 자리로 수직 하강하지 않고 헬리컬(미지원 장비는 경사)로 — 바닥을 더 깎을 때 안 깎인 바닥으로 찍어 내리지 않게
+        if (base.entry === 'drill') base.entry = machine && machine.helical === false ? 'ramp' : 'helix';
         const W = r3(fx.side), F0 = r3(fx.z), wp = { wallStep: Math.max(0, spec.wallStep), wear: wear <= (P.WEAR_MAX || 0.05) + 1e-9 && spec.finishMode === 'split' && spec.finishWall && !prof ? wear : 0 };
         if (F0 > 1e-9) ops.push(P.newOp('pocketFloor', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: W, allowFloor: F0, auto: true })));
         if (W > 1e-9) ops.push(P.newOp('pocketWall', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: W, allowFloor: 0, auto: true }, wp)));
-        if (spec.corner === 'mill' && smallCorner && W > 1e-9 && Math.min(spec.w, spec.h) >= 2 * tool.dia - 1e-9) ops.push(P.newOp('pocketCorner', tool.no, { depth: spec.depth, thru: spec.thru, brk: spec.brk, r: 3, shape: 'rect', w: spec.w, h: spec.h, cr: spec.cr, crs, ox: fox, oy: foy, how: spec.cornerHow === 'helix' ? 1 : 0, extra: spec.thru ? 0 : spec.cornerExtra, auto: true }));
+        if (spec.corner === 'mill' && smallCorner && W > 1e-9 && Math.min(spec.w, spec.h) >= 2 * tool.dia - 1e-9 && (!baseOps || baseOps.some(o => o.type === 'pocketCorner'))) ops.push(P.newOp('pocketCorner', tool.no, { depth: spec.depth, thru: spec.thru, brk: spec.brk, r: 3, shape: 'rect', w: spec.w, h: spec.h, cr: spec.cr, crs, ox: fox, oy: foy, how: spec.cornerHow === 'helix' ? 1 : 0, extra: spec.thru ? 0 : spec.cornerExtra, auto: true }));
         if (spec.corner === 'drill') notes.push({ level: 'info', msg: '모서리 릴리프 구멍은 보정 가공에서 다시 뚫지 않습니다.' });
         if (tool.flute > 0 && depth > tool.flute + 1e-9) notes.push({ level: 'error', msg: 'T' + tool.no + ' 날 길이 ' + tool.flute + 'mm 보다 포켓이 깊습니다.' });
         notes.push({ level: 'info', msg: 'T' + tool.no + ' Ø' + tool.dia + ' 엔드밀 — ' + (F0 > 1e-9 ? '바닥 ' + F0 + 'mm' : '') + (F0 > 1e-9 && W > 1e-9 ? ' → ' : '') + (W > 1e-9 ? '측벽(가장 많이 ' + W + 'mm)' : '') + ' 다시 정삭' });
@@ -282,16 +286,36 @@
       g.spec = s0; g.ops = planPocketSpec(s0, machine, project.stock).ops;
     });
     run.settings.fixRun = true; run.settings.airFeed = false;
-    run.groups = run.groups.filter(g => g.spec && g.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(g.spec)).any);
-    run.groups.forEach(g => { g.ops = planPocketSpec(g.spec, machine, project.stock, { fixRun: true }).ops; });
-    return { base, run, n: run.groups.length };
+    // [V1 검토] 보정하지 않는 그룹도 '기준면 계산용'(refOnly)으로 남김: 깊이 기준 '자동'에서 평면·바깥 포켓 아래의 포켓이
+    //   원래와 같은 높이를 기준으로 깎이게 (빼 버리면 기준면이 사라져 바닥 보정이 허공을 깎고 아래쪽 벽은 보정되지 않았음). NC·검사에는 나오지 않음
+    let n = 0;
+    run.groups.forEach((g, i) => {
+      if (g.spec && g.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(g.spec)).any) { g.ops = planPocketSpec(g.spec, machine, project.stock, { fixRun: true }).ops; n++; }
+      else { g.refOnly = true; g.ops = base.groups[i].ops; }
+    });
+    return { base, run, n };
   }
   // [V1 검토] 보정값을 넣을 때의 '원래 입력' 지문: 보정값을 뺀 간편 입력 + 위치 + 소재 + 원래 공정의 공구(번호·지름).
   //   보정 가공 때 지금 값과 다르면 = 깎은 뒤 다른 값이 바뀜 → 이어받는 '깎인 상태'가 실제와 달라 위험 → NC 차단
-  function pocketFixRef(g, machine, stock) {
+  //   project 를 주면 깊이 기준('자동'이면 이 포켓이 놓인 기준면 높이)도 넣는다 — 평면·바깥 포켓 깊이가 바뀌어도 차단
+  function pocketFixRef(g, machine, stock, project) {
     const s = normalizePocketSpec(g.spec || {}); FIX_KEYS.forEach(k => { s[k] = 0; }); s.fixRef = '';
-    const tm = toolMap(machine), ops = planPocketSpec(s, machine, stock).ops.map(o => [o.type, o.toolNo, (tm.get(o.toolNo) || {}).dia]);
-    return P.ncHash(JSON.stringify({ s, h: (g.holes || []).map(h => [h.x, h.y]), st: stock, ops }));
+    const tm = toolMap(machine), plan0 = planPocketSpec(s, machine, stock).ops, ops = plan0.map(o => [o.type, o.toolNo, (tm.get(o.toolNo) || {}).dia]);
+    const o = { s, h: (g.holes || []).map(h => [h.x, h.y]), st: stock, ops };
+    if (project && project.settings) {
+      o.dr = project.settings.depthRef || 'top';
+      if (o.dr === 'auto' && P.buildPlan) {
+        const pc = P.clone(project); pc.settings.fixRun = false;
+        pc.groups.forEach(x => {
+          delete x.refOnly;
+          if (x.id === g.id) { x.spec = s; x.ops = P.clone(plan0); }
+          else if (x.spec && x.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(x.spec)).any) { const s1 = normalizePocketSpec(x.spec); FIX_KEYS.forEach(k => { s1[k] = 0; }); x.spec = s1; x.ops = planPocketSpec(s1, machine, stock).ops; } // [V1 재검증] 다른 포켓도 보정 0 (원래 프로그램 기준) — 넣는 순서에 따라 지문이 달라지지 않게
+        });
+        const refs = new Set(); P.buildPlan(pc, machine).steps.forEach(st => { if (st.refs.some(r => r.gid === g.id)) refs.add(st.ref || 0); });
+        o.ref = [...refs].sort((a, b) => a - b);
+      }
+    }
+    return P.ncHash(JSON.stringify(o));
   }
   const hasFix = project => (project.groups || []).some(g => g.spec && g.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(g.spec)).any);
   Object.assign(P, { newPocketSpec, normalizePocketSpec, planPocketSpec, AP_FACTOR, specGeo, pocketFix, pocketFixText: fixText, fixProjects, projectHasFix: hasFix, FIX_KEYS, pocketFixRef });

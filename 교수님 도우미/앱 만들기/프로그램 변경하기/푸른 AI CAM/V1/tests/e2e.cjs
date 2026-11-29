@@ -1623,6 +1623,23 @@ function serve() {
     const st1 = await W(() => { const u = window.__PCAM_UI__, ds = u.downloadState(); return { ok: ds.ok, err: u.S.V.issues.some(i => i.level === 'error' && /다른 값.*바뀌었습니다/.test(i.msg)), note: !!document.querySelector('#rightBody [data-sec="fixstale"]') }; });
     await W(d => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups[1].spec.depth = d; }); }, dep0); await sleep(700);
     const st2 = await W(() => { const u = window.__PCAM_UI__; return { ok: u.downloadState().ok, note: !!document.querySelector('#rightBody [data-sec="fixstale"]') }; });
+    // [V1 재검증] 값을 바꾼 채 보정 창을 다시 열면 경고 + '지금 값으로 깎은 제품' 확인 체크를 해야 적용 가능
+    await W(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups[1].spec.depth = 7; }); u.S.openSec = { fix: true }; u.renderAll(); }); await sleep(600);
+    await pv.click('#btnFixOpen'); await sleep(400);
+    const ak1 = await W(() => ({ warn: !!document.querySelector('#dlg2 [data-sec="fixchanged"]'), dis: document.querySelector('#btnFixOk').getAttribute('aria-disabled') }));
+    await pv.locator('#dlg2 [data-sec="fixchanged"] input[type="checkbox"]').check(); await sleep(300);
+    const ak2 = await W(() => document.querySelector('#btnFixOk').getAttribute('aria-disabled'));
+    await W(d => { const u = window.__PCAM_UI__; u.S.fixD = null; const g = document.querySelector('#dlg2'); if (g && g.open) g.close(); u.mutate(() => { u.P.groups[1].spec.depth = d; }); }, dep0); await sleep(600);
+    // [V1 재검증] 전체 NC 저장 기록(DB.cutRefs)은 프로젝트 밖 → 깊이 5 로 저장한 뒤 되돌리기로 깊이가 바뀌어도 보정 창이 경고
+    const uk = await W(d => { const u = window.__PCAM_UI__, C = window.PCAM, g = u.P.groups[1], m = u.DB.machines.find(x => x.id === u.P.machineId);
+      u.mutate(() => { g.spec.depth = 5; }); u.DB.cutRefs = Object.assign({}, u.DB.cutRefs, { [u.P.id + '|' + g.id]: C.pocketFixRef(g, m, u.P.stock, u.P) });
+      u.mutate(() => { g.spec.depth = d; }); u.S.openSec = { fix: true }; u.renderAll(); return { auto: u.P.settings.depthRef }; }, dep0); await sleep(600);
+    await pv.click('#btnFixOpen'); await sleep(400);
+    const uk2 = await W(() => ({ warn: [...document.querySelectorAll('#dlg2 [data-sec="fixchanged"]')].map(n => n.textContent).join(''), dis: document.querySelector('#btnFixOk').getAttribute('aria-disabled'), base: !!document.querySelector('#dlg2 [data-sec="fixbase"]') }));
+    await W(() => { const u = window.__PCAM_UI__; u.S.fixD = null; const g = document.querySelector('#dlg2'); if (g && g.open) g.close(); delete u.DB.cutRefs[u.P.id + '|' + u.P.groups[1].id]; u.renderAll(); }); await sleep(300);
+    ok('[V1 재검증] 깊이 5 로 NC 저장 뒤 (되돌리기 등으로) 깊이가 바뀌면 보정 창 경고·적용 막힘 — 저장 기록은 프로젝트 밖이라 지워지지 않음', /마지막으로 NC 를 저장한 뒤/.test(uk2.warn) && uk2.dis === 'true', JSON.stringify([uk, uk2]));
+    if (uk.auto === 'auto') ok('[V1 재검증] 깊이 기준 자동 + 평면 아래 포켓: 보정 창에 "먼저 깎은 바닥에서 잰 값" 안내', uk2.base, JSON.stringify(uk2));
+    ok('[V1 재검증] 값을 바꾼 채 보정 창을 열면 경고, [지금 값으로 깎은 제품을 쟀습니다] 체크 전에는 적용 막힘', ak1.warn && ak1.dis === 'true' && ak2 !== 'true', JSON.stringify([ak1, ak2]));
     ok('[V1 검토] 보정을 넣은 뒤 깊이를 바꾸면 보정 가공 NC 차단 + 빨간 안내, 되돌리면 다시 통과', !st1.ok && st1.err && st1.note && st2.ok && !st2.note, JSON.stringify([st1, st2]));
     // [V1 검토] '여기에 더하기' 합이 0.5 를 넘으면 창에서 바로 오류
     await pv.click('#btnFixOpen'); await sleep(400);
