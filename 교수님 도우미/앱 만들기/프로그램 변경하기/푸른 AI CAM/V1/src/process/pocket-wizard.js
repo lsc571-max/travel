@@ -12,7 +12,9 @@
  *   - 모서리별 코너 R (crEach + crs[오른위, 왼위, 왼아래, 오른아래])
  *   - 면별 보정 (fixXp·fixXm·fixYp·fixYm: 사각 네 벽, fixD: 원형 지름, fixZ: 바닥) — 잰 값이 도면보다 작을 때 '더 깎을 양'(0~0.5mm).
  *     포켓을 그만큼 넓히고(중심 ox, oy 이동) 깊게 만든다. opt.fixRun 이면 '보정 가공'(이미 원래 치수로 깎은 포켓의 정삭만 다시)만 구성.
- *   - 마모 보정 (wear 0~0.05mm): 측벽 정삭이 아래로 갈수록 조금 더 깎음
+ *   - 마모 보정 (wear 0~0.05mm): 측벽 정삭을 단으로 나눠 아래로 갈수록 벽을 조금 더 바깥으로 (맨 아래 단 +wear).
+ *     [V1 검토] 공구 옆면이 위쪽 벽도 같이 지나가므로, 닳지 않은 공구라면 벽 전체가 최대 +wear 까지 커질 수 있다 → 닳거나 휘는 공구로 아래쪽에 살이 남을 때만.
+ *     마모 보정을 켜면 정삭은 바닥 먼저 (측벽 먼저면 맨 아래 띠가 원래 치수로 다시 깎임)
  *   - 코너 파기 방식 (cornerHow: 'plunge' 수직 찍기 | 'helix' 돌면서 내려가기)
  *   - 정삭 순서 (finishOrder: 'floor' 바닥 먼저 | 'wall' 측벽 먼저)
  * 의존: engine/*, ops/pocket.js, process/hole-wizard.js (공구 추가·이름 공용)
@@ -27,7 +29,7 @@
     // [V0.5] semi(중삭)·finishMode('split' = 바닥 정삭 + 측벽 정삭 따로, 'both' = 한 공정)·entry(진입)·relief(모서리 릴리프 구멍)
     return Object.assign({ kind: 'pocket', shape: 'rect', w: 40, h: 30, cr: 5, dia: 30, poly: null, depth: 5, thru: false, brk: 1, rough: true, finish: true, toolNo: 0, stepover: 50, stepdown: 0, allowWall: 0.2, allowFloor: 0.1,
       sides: 6, rot: 0, draft: 0, topR: 0, floorR: 0, profStep: 0.2, semi: false, semiStep: 0, semiWall: 0.1, semiFloor: 0.05, finishMode: 'split', finishFloor: true, finishWall: true, wallStep: 0, entry: 'helix', relief: false, corner: 'none', cornerExtra: 0.1,
-      crEach: false, crs: null, fixXp: 0, fixXm: 0, fixYp: 0, fixYm: 0, fixZ: 0, fixD: 0, wear: 0, cornerHow: 'plunge', finishOrder: 'floor' }, extra || {}); // [V0.10] corner: 'none' | 'drill'(모서리에 드릴 먼저 = relief) | 'mill'(엔드밀로 코너 파기)
+      crEach: false, crs: null, fixXp: 0, fixXm: 0, fixYp: 0, fixYm: 0, fixZ: 0, fixD: 0, wear: 0, cornerHow: 'plunge', finishOrder: 'floor', fixRef: '' }, extra || {}); // [V0.10] corner: 'none' | 'drill'(모서리에 드릴 먼저 = relief) | 'mill'(엔드밀로 코너 파기)
   }
   function normalizePocketSpec(s) {
     const d = newPocketSpec(), o = { kind: 'pocket' };
@@ -37,6 +39,7 @@
       else if (typeof d[k] === 'boolean') o[k] = typeof s[k] === 'boolean' ? s[k] : d[k];
       else if (k === 'shape') o[k] = ['circle', 'poly', 'ngon'].includes(s[k]) ? s[k] : 'rect';
       else if (k === 'poly') o.poly = P.normPoly(s.poly);
+      else if (k === 'fixRef') o.fixRef = typeof s.fixRef === 'string' ? s.fixRef.slice(0, 16) : ''; // [V1 검토] 보정값을 넣을 때의 원래 입력 지문
     });
     o.finishMode = s.finishMode === 'split' ? 'split' : 'both'; // 이전 버전 파일(값 없음)은 한 공정 정삭
     o.entry = (P.POCKET_ENTRIES || ['helix']).includes(s.entry) ? s.entry : 'helix';
@@ -50,13 +53,16 @@
     o.crs = P.normCrs ? P.normCrs(s.crs) : null; if (!o.crs) o.crEach = false;
     o.cornerHow = s.cornerHow === 'helix' ? 'helix' : 'plunge';
     o.finishOrder = s.finishOrder === 'wall' ? 'wall' : 'floor';
+    // [V1 검토] 파일에서 터무니없는 값이 와도 경로 계산이 멈추지 않게 (범위 밖은 그대로 오류로 표시됨)
+    ['fixXp', 'fixXm', 'fixYp', 'fixYm', 'fixZ', 'fixD'].forEach(k => { o[k] = Math.max(-1, Math.min(1, o[k])); });
+    o.wear = Math.max(0, Math.min(1, o.wear));
     return o;
   }
 
   // [V1] 면별 보정 값 (사각: 네 벽, 원형: 지름, 공통: 바닥). any = 하나라도 있음
   function pocketFix(spec) {
     const n = k => toNum(spec[k], 0), rect = spec.shape === 'rect', circ = spec.shape === 'circle';
-    const f = { xp: rect ? n('fixXp') : 0, xm: rect ? n('fixXm') : 0, yp: rect ? n('fixYp') : 0, ym: rect ? n('fixYm') : 0, d: circ ? n('fixD') : 0, z: spec.thru ? 0 : n('fixZ') };
+    const f = { xp: rect ? n('fixXp') : 0, xm: rect ? n('fixXm') : 0, yp: rect ? n('fixYp') : 0, ym: rect ? n('fixYm') : 0, d: circ ? n('fixD') : 0, z: spec.thru || !(rect || circ) ? 0 : n('fixZ') }; // [V1 검토] 바닥 보정도 사각·원형만 (다각·자유 형상은 쓰지 않음)
     f.side = rect ? Math.max(f.xp, f.xm, f.yp, f.ym) : circ ? f.d / 2 : 0;
     f.any = [f.xp, f.xm, f.yp, f.ym, f.d, f.z].some(v => Math.abs(v) > 1e-9);
     f.other = !rect && !circ && ['fixXp', 'fixXm', 'fixYp', 'fixYm', 'fixD', 'fixZ'].some(k => Math.abs(n(k)) > 1e-9); // 다각·자유 형상은 지원하지 않음
@@ -78,6 +84,12 @@
     if (fx.other) notes.push({ level: 'warn', msg: '면별 보정은 사각·원형 포켓에만 씁니다 (넣은 보정값은 쓰지 않음).' });
     if (fx.any && toNum(spec.draft, 0) + toNum(spec.topR, 0) + toNum(spec.floorR, 0) > 1e-6) notes.push({ level: 'error', block: true, msg: '구배·R 이 있는 측벽에는 면별 보정을 쓰지 않습니다.' });
     if (fixRun && !fx.any) return { ops: [], notes: [{ level: 'info', msg: '보정값이 없어 보정 가공에서 뺍니다.' }], missing, spec: spec0, fix: fx };
+    // [V1 검토] 보정 가공은 원래 가공과 같은 공구로 (치수가 커져 더 큰 공구가 골라지면 모서리 R·잔삭 상태가 달라짐)
+    if (fixRun && !(spec.toolNo > 0)) {
+      const s0 = Object.assign({}, spec); FIX_KEYS.forEach(k => { s0[k] = 0; });
+      const bop = planPocketSpec(s0, machine, stock).ops.find(o => /^pocket(Rough|Semi|Finish|Floor|Wall)$/.test(o.type));
+      if (bop) spec = Object.assign({}, spec, { toolNo: bop.toolNo });
+    }
     if (fx.any) {
       // 보정한 치수로 포켓을 다시 정의 (원래 입력값은 spec 에 그대로 두고, 공정에만 반영)
       spec = Object.assign({}, spec, { w: r3(toNum(spec.w, 0) + fx.xp + fx.xm), h: r3(toNum(spec.h, 0) + fx.yp + fx.ym), dia: r3(toNum(spec.dia, 0) + fx.d), depth: r3(toNum(spec.depth, 0) + fx.z) });
@@ -171,7 +183,10 @@
         const wear1 = wear <= (P.WEAR_MAX || 0.05) + 1e-9 ? wear : 0;
         const floorOp = () => { if (spec.finishFloor && pf > 1e-9) { ops.push(P.newOp('pocketFloor', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: pw, allowFloor: pf, auto: true }))); names.push('바닥 정삭'); pf = 0; } };
         const wallOp = () => { if (spec.finishWall && pw > 1e-9) { ops.push(P.newOp('pocketWall', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: pw, allowFloor: pf, wallStep: Math.max(0, spec.wallStep), wear: wear1, auto: true }))); names.push('측벽 정삭' + (spec.wallStep > 0 ? '(' + spec.wallStep + 'mm씩)' : '') + (wear1 > 0 ? '(아래 +' + wear1 + ')' : '')); pw = 0; } };
-        if (spec.finishOrder === 'wall') { wallOp(); floorOp(); } else { floorOp(); wallOp(); } // [V1] 정삭 순서: 측벽 먼저면 바닥 여유를 남긴 채 벽을 깎고, 바닥 정삭이 벽까지 마무리
+        // [V1 검토] 마모 보정을 쓰면 바닥 먼저: 측벽 먼저면 맨 아래 띠(바닥 여유 높이)를 바닥 정삭이 원래 치수로 다시 깎아 보정이 사라짐
+        const wallFirst = spec.finishOrder === 'wall' && !(wear1 > 0 && spec.finishWall && spec.finishFloor && pf > 1e-9);
+        if (spec.finishOrder === 'wall' && !wallFirst) notes.push({ level: 'info', msg: '아래쪽 더 깎기(마모 보정)를 켜서 정삭은 바닥 먼저 합니다 (측벽 먼저면 맨 아래 띠가 바닥 정삭에서 원래 치수로 다시 깎여 보정이 없어집니다).' });
+        if (wallFirst) { wallOp(); floorOp(); } else { floorOp(); wallOp(); } // [V1] 정삭 순서: 측벽 먼저면 바닥 여유를 남긴 채 벽을 깎고, 바닥 정삭이 벽까지 마무리
         if (!spec.finishFloor && !spec.finishWall) notes.push({ level: 'warn', msg: '정삭(바닥·측벽)을 하나도 고르지 않았습니다.' });
       }
       // [V0.10] 코너 처리 — 엔드밀로 코너 파기: 측벽을 다 깎은 뒤, 네 모서리를 위에서 아래로 (바닥보다 조금 더)
@@ -250,7 +265,9 @@
       const n = Math.max(3, Math.min(24, Math.round(toNum(sp.sides, 6))));
       return { shape: 'poly', w: sp.w, h: sp.h, cr: sp.cr, dia: sp.dia, poly: { outer: P.GEOM.ngonPoly(n, toNum(sp.dia, 0) / 2, toNum(sp.rot, 0), toNum(sp.cr, 0)).map(p => [r3(p[0]), r3(p[1])]), islands: [], name: n + '각' + (sp.cr > 0 ? ' R' + sp.cr : '') }, side: sp.side };
     }
-    return { shape: sp.shape, w: sp.w, h: sp.h, cr: sp.cr, dia: sp.dia, poly: sp.shape === 'poly' ? sp.poly : null, side: sp.side };
+    const g = { shape: sp.shape, w: sp.w, h: sp.h, cr: sp.cr, dia: sp.dia, poly: sp.shape === 'poly' ? sp.poly : null, side: sp.side };
+    if (sp.kind === 'chamfer' && sp.shape === 'rect' && sp.crEach && Array.isArray(sp.crs)) g.crs = sp.crs.slice(); // [V1 검토] 모따기도 모서리별 R
+    return g;
   }
   /* [V1] 보정 가공 모드: 프로젝트를 둘로 나눈다
    *   base = 원래 치수(보정값 0)로 다시 구성한 프로젝트 → 이미 기계에서 깎은 상태. 이 NC 의 검증 결과(깎인 상태)를 보정 가공 검증이 이어받는다
@@ -269,6 +286,13 @@
     run.groups.forEach(g => { g.ops = planPocketSpec(g.spec, machine, project.stock, { fixRun: true }).ops; });
     return { base, run, n: run.groups.length };
   }
+  // [V1 검토] 보정값을 넣을 때의 '원래 입력' 지문: 보정값을 뺀 간편 입력 + 위치 + 소재 + 원래 공정의 공구(번호·지름).
+  //   보정 가공 때 지금 값과 다르면 = 깎은 뒤 다른 값이 바뀜 → 이어받는 '깎인 상태'가 실제와 달라 위험 → NC 차단
+  function pocketFixRef(g, machine, stock) {
+    const s = normalizePocketSpec(g.spec || {}); FIX_KEYS.forEach(k => { s[k] = 0; }); s.fixRef = '';
+    const tm = toolMap(machine), ops = planPocketSpec(s, machine, stock).ops.map(o => [o.type, o.toolNo, (tm.get(o.toolNo) || {}).dia]);
+    return P.ncHash(JSON.stringify({ s, h: (g.holes || []).map(h => [h.x, h.y]), st: stock, ops }));
+  }
   const hasFix = project => (project.groups || []).some(g => g.spec && g.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(g.spec)).any);
-  Object.assign(P, { newPocketSpec, normalizePocketSpec, planPocketSpec, AP_FACTOR, specGeo, pocketFix, pocketFixText: fixText, fixProjects, projectHasFix: hasFix, FIX_KEYS });
+  Object.assign(P, { newPocketSpec, normalizePocketSpec, planPocketSpec, AP_FACTOR, specGeo, pocketFix, pocketFixText: fixText, fixProjects, projectHasFix: hasFix, FIX_KEYS, pocketFixRef });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

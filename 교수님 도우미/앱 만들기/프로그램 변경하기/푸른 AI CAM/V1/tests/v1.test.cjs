@@ -101,8 +101,9 @@ test('면별 보정: 원형은 지름, 음수·0.5mm 초과·구배 포켓은 NC
 test('보정 가공 모드: 보정한 포켓의 정삭만 출력, 원래 치수 NC 를 이어받아 검증 통과 / 생소재로는 차단', () => {
   const { m, p } = mkProject();
   add(p, m, '구멍', C.newHoleSpec('drill', { dia: 9, depth: 12 }), [[15, 15]]);
-  add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 1, depth: 6, corner: 'mill', cornerHow: 'helix', wear: 0.02, fixXp: 0.03, fixYp: 0.05, fixYm: 0.05, fixZ: 0.02 }), [[75, 50]]);
+  const gP = add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 1, depth: 6, corner: 'mill', cornerHow: 'helix', wear: 0.02, fixXp: 0.03, fixYp: 0.05, fixYm: 0.05, fixZ: 0.02 }), [[75, 50]]);
   add(p, m, 'P2', C.newPocketSpec({ shape: 'rect', w: 20, h: 20, cr: 6, depth: 4 }), [[20, 70]]);
+  gP.spec.fixRef = C.pocketFixRef(gP, m, p.stock); // 화면의 [확인 — 적용]이 하는 일: 지금 값 = 깎은 상태로 기록
   p.settings.fixRun = true;
   assert.equal(C.projectHasFix(p), true);
   const fp = C.fixProjects(p, m);
@@ -154,6 +155,13 @@ test('코너 나선 파기: 원이 수직 하강 자리를 지나고 벽 밖으�
   const into = Math.max(...P0.map(q => Math.max(q.x + rt - 105, 45 - (q.x - rt), q.y + rt - 70, 30 - (q.y - rt))));
   assert.ok(into <= rt * (1 - Math.SQRT1_2) + 0.002, '벽 밖 ' + into);
   const r = run(p, m); assert.equal(r.errs.length, 0, r.errs.map(e => e.msg).join('|')); assert.equal(r.v.errors.length, 0, r.v.errors.map(e => e.line + ':' + e.msg).join('|'));
+  // [V1 검토] 허용 영역이 넓지 않음: 코너 파기 블록 전체를 벽 쪽으로 0.1mm 만 옮겨도 검증기가 잡아야 함 (예전엔 1.5mm 도 통과)
+  const L = r.g.text.split('\n'), i0 = L.findIndex(l => /POCKET CORNER/.test(l)); assert.ok(i0 > 0);
+  for (const dd of [0.1, 1.5]) {
+    const bad = L.map((ln, i) => i > i0 && /^G0?[0123] /.test(ln) ? ln.replace(/X(-?[\d.]+)/, (a, v) => 'X' + (+v + dd).toFixed(3)).replace(/Y(-?[\d.]+)/, (a, v) => 'Y' + (+v + dd).toFixed(3)) : ln).join('\n');
+    const vb = C.verifyNC(bad, ctxOf(p, m, r.g));
+    assert.ok(vb.errors.some(e => /가공 영역/.test(e.msg)), '벽 쪽으로 ' + dd + 'mm 옮긴 나선이 통과하면 안 됨');
+  }
   const m2 = C.defaultMachine(); m2.helical = false;
   const res2 = movesOf(c, m2, g.holes[0]);
   assert.equal(res2.moves.filter(mv => mv.g === 3).length, 0, '헬리컬 미지원 → 수직');
@@ -171,4 +179,74 @@ test('V1 옵션을 쓰지 않으면 공정이 예전(V0.11)과 같은 모양 (�
   const { m, p } = mkProject();
   const g = add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 6, depth: 6 }), [[75, 50]]);
   g.ops.forEach(o => { assert.equal(o.crs, null); assert.equal(o.ox, 0); assert.equal(o.oy, 0); assert.equal(o.wear, 0); assert.ok(!o.fixRun); });
+});
+
+test('[V1 검토] 모서리별 R 포켓을 따라가는 모따기: R 도 따라가고(윗면 파고듦 없음) 검증 통과 / 어긋나면 NC 차단', () => {
+  const { m, p } = mkProject();
+  const pk = add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 8, crEach: true, crs: [8, 0, 8, 0], depth: 6, corner: 'none' }), [[75, 50]]);
+  const ch = add(p, m, 'C', C.newMillSpec('chamfer', { shape: 'rect', w: 60, h: 40, cr: 8, side: 'in', cw: 0.5, follow: pk.id }), [[75, 50]]);
+  assert.ok(C.syncFollow(p) > 0); p.groups.forEach(g => C.applyHoleSpec(g, m, p.stock));
+  assert.equal(ch.spec.crEach, true); assert.deepEqual(ch.spec.crs, [8, 0, 8, 0]); assert.deepEqual(ch.ops[0].crs, [8, 0, 8, 0]);
+  assert.equal(C.syncFollow(p), 0);
+  // 모따기 공구 경로가 포켓 윤곽(모서리별 R) 바깥으로 cw 이상 나가지 않음: 왼위(R0) 모서리 근처 점이 실제로 그 모서리까지 감
+  const op = ch.ops[0], t = tm(m).get(op.toolNo), d = C.OPS.get(op.type).depth(op, t, p.stock);
+  const res = C.OPS.get(op.type).moves({ pk: op, type: op.type, z: d.z, r: op.r, feed: 300 }, t, { x: 75, y: 50 }, m);
+  const P0 = pts(res).filter(q => q.z < 0), reach = Math.min(...P0.map(q => Math.hypot(q.x - 45, q.y - 70)));
+  assert.ok(reach < 2, 'R0 모서리까지 따라감 ' + reach);
+  const r = run(p, m); assert.equal(r.errs.length, 0, r.errs.map(e => e.msg).join('|')); assert.equal(r.v.errors.length, 0, r.v.errors.map(e => e.line + ':' + e.msg).join('|'));
+  // 파일 등으로 어긋난 경우(모따기는 R 하나, 포켓은 모서리별) → 차단
+  ch.spec.crEach = false; ch.spec.crs = null; C.applyHoleSpec(ch, m, p.stock);
+  const V = C.validateProject(p, m); assert.ok(V.issues.some(i => i.level === 'error' && /따라가는 가공과 다릅니다/.test(i.msg)));
+});
+
+test('[V1 검토] 보정 가공 안전: 깎은 뒤 값이 바뀌면 차단 · 기록 없으면 차단 · 원래와 같은 공구 · 생소재 검증 차단(헬리컬 미지원 포함) · 선가공 구멍 포켓도 가능', () => {
+  const mk = (extra, mods) => {
+    const { m, p } = mkProject(); if (mods) mods(m, p);
+    const g = add(p, m, 'P', C.newPocketSpec(Object.assign({ shape: 'rect', w: 60, h: 40, cr: 6, depth: 6, fixXp: 0.04, fixZ: 0.02 }, extra)), [[75, 50]]);
+    g.spec.fixRef = C.pocketFixRef(g, m, p.stock); p.settings.fixRun = true; return { m, p, g };
+  };
+  const both = o => { const fp = C.fixProjects(o.p, o.m), rb = run(fp.base, o.m), rr = run(fp.run, o.m, rb.v && rb.v.carry); return { fp, rb, rr }; };
+  // 정상
+  let o = mk(); let r = both(o); assert.equal(r.rr.errs.length, 0, r.rr.errs.map(e => e.msg).join('|')); assert.equal(r.rr.v.errors.length, 0);
+  // 깎은 뒤 깊이·R·위치·소재를 바꾸면 차단
+  for (const ch of [g => { g.spec.depth = 7; }, g => { g.spec.cr = 4; }, g => { g.holes[0].x = 76; }, (g, p) => { p.stock.sz = 25; }]) {
+    o = mk(); ch(o.g, o.p); o.p.groups.forEach(g => C.applyHoleSpec(g, o.m, o.p.stock)); r = both(o);
+    assert.ok(r.rr.errs.some(e => /다른 값.*바뀌었습니다/.test(e.msg)), '값을 바꾼 뒤 보정 가공은 차단');
+  }
+  // 기록 없음 → 차단
+  o = mk(); o.g.spec.fixRef = ''; r = both(o); assert.ok(r.rr.errs.some(e => /원래 값 기록이 없습니다/.test(e.msg)));
+  // 원래와 같은 공구: 치수가 커져도 더 큰 공구로 바뀌지 않음 (경계: 포켓 폭이 공구 선택 경계 바로 아래)
+  for (const w of [7.9, 10.5, 13, 13.2]) { // 보정 치수(+0.5)라면 한 단계 큰 공구가 골라지는 폭
+    o = mk({ w, h: w, cr: 0, fixXp: 0.3, fixXm: 0.2, fixYp: 0.3, fixYm: 0.2, fixZ: 0 });
+    const fp = C.fixProjects(o.p, o.m), bt = fp.base.groups[0].ops.find(x => /^pocket/.test(x.type)).toolNo;
+    fp.run.groups[0].ops.forEach(x => assert.equal(x.toolNo, bt, '폭 ' + w + ': 원래 공구 T' + bt));
+  }
+  // 생소재 기준 검증은 보정 가공 NC 를 통과시키지 않음 (헬리컬 미지원 장비도)
+  o = mk({}, m => { m.helical = false; }); r = both(o);
+  const raw = C.verifyNC(r.rr.g.text, ctxOf(r.fp.run, o.m, r.rr.g, null));
+  assert.ok(raw.errors.some(e => /보정 가공 NC/.test(e.msg)), '생소재 검증 차단');
+  // 선가공 구멍(entry drill) 포켓: 보정 가공 가능
+  o = mk({ entry: 'drill' }); r = both(o);
+  assert.equal(r.rr.errs.length, 0, r.rr.errs.map(e => e.msg).join('|')); assert.equal(r.rr.v.errors.length, 0, r.rr.v.errors.map(e => e.msg).join('|'));
+});
+
+test('[V1 검토] 값 범위: 마모 보정 + R≈공구 반경도 NC 가 막히지 않음 · 음수 모서리 R 은 0 · 파일의 터무니없는 보정값도 멈추지 않고 차단 · 다각형 바닥 보정은 쓰지 않음', () => {
+  for (const d of [-0.004, 0, 0.001, 0.003, 0.019]) {
+    const { m, p } = mkProject(); const t = m.tools.find(x => x.type === 'endmill' && x.dia === 10);
+    add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 5 + d, depth: 6, wear: 0.02, toolNo: t.no }), [[75, 50]]);
+    const r = run(p, m); assert.equal(r.errs.length, 0, d + ' ' + r.errs.map(e => e.msg).join('|')); assert.equal(r.v.errors.length, 0, d + ' ' + r.v.errors.map(e => e.msg).join('|'));
+  }
+  assert.deepEqual(C.normCrs([3, -2, 0, 4]), [3, 0, 0, 4]);
+  const s = C.normalizePocketSpec({ kind: 'pocket', fixXp: 1e9, wear: -3 }); assert.equal(s.fixXp, 1); assert.equal(s.wear, 0);
+  const { m, p } = mkProject(); add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 6, depth: 6, fixXp: 1e9 }), [[75, 50]]);
+  assert.ok(run(p, m).errs.some(e => /0\.5/.test(e.msg)));
+  const f = C.pocketFix(C.normalizePocketSpec({ kind: 'pocket', shape: 'ngon', sides: 6, dia: 40, fixZ: 0.05 })); assert.equal(f.z, 0); assert.equal(f.any, false); assert.equal(f.other, true);
+});
+
+test('[V1 검토] 마모 보정을 켜면 정삭은 바닥 먼저 (측벽 먼저를 골라도)', () => {
+  const { m, p } = mkProject();
+  const g = add(p, m, 'P', C.newPocketSpec({ shape: 'rect', w: 60, h: 40, cr: 6, depth: 6, finishOrder: 'wall', wear: 0.02 }), [[75, 50]]);
+  assert.deepEqual(g.ops.map(o => o.type), ['pocketRough', 'pocketFloor', 'pocketWall']);
+  const r = run(p, m); assert.equal(r.errs.length, 0); assert.equal(r.v.errors.length, 0);
+  assert.ok(C.planPocketSpec(g.spec, m, p.stock).notes.some(n => /바닥 먼저/.test(n.msg)), '바닥 먼저로 바꾼 이유 안내');
 });

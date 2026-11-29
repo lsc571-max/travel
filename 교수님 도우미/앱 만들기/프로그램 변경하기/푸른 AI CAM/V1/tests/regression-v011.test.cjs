@@ -15,7 +15,8 @@ const OLD = has ? require(path.join(OLD_DIR, 'load-node.cjs')) : null;
 const DATE = new Date(2026, 10, 29, 9, 0);
 const norm = t => t.replace(/\(PUREUN AI CAM V[\d.]+ [^)]*\)/, '(PUREUN AI CAM)').replace(/\n\(NC HASH [^)]*\)/, '');
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
-const CHANGED = ['engine/common.js', 'engine/geom.js', 'engine/project.js', 'ops/pocket.js', 'ops/pocket-corner.js', 'process/plan.js', 'process/hole-wizard.js', 'process/pocket-wizard.js', 'post/fanuc.js', 'verify/model.js'];
+const CHANGED = ['engine/common.js', 'engine/geom.js', 'engine/project.js', 'ops/pocket.js', 'ops/pocket-corner.js', 'process/plan.js', 'process/hole-wizard.js', 'process/pocket-wizard.js', 'post/fanuc.js', 'verify/model.js',
+  'ops/chamfer.js', 'process/mill-wizard.js', 'verify/nc-fanuc.js']; // [V1 검토] 모따기 모서리별 R 따라가기 · 보정 가공 NC 생소재 검증 차단
 
 test('V1 에서 바뀐 엔진 파일은 목록뿐 (나머지는 V0.11 과 같음)', { skip: !has && 'V0.11 폴더 없음' }, () => {
   const mods = JSON.parse(fs.readFileSync(path.join(NEW_DIR, 'modules.json'), 'utf8')), oldMods = JSON.parse(fs.readFileSync(path.join(OLD_DIR, 'modules.json'), 'utf8'));

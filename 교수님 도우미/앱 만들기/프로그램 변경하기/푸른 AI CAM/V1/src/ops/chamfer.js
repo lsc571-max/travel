@@ -14,12 +14,13 @@
   'use strict';
   const P = root.PCAM, H = P.HOLE, G = P.GEOM, MC = P.MILL;
   const { toNum, r3, EPS } = P;
-  const PARAMS = { shape: 'rect', w: 60, h: 40, cr: 0, dia: 10, poly: null, side: 'out', cw: 0.5, extra: 0.3 };
+  const PARAMS = { shape: 'rect', w: 60, h: 40, cr: 0, dia: 10, poly: null, side: 'out', cw: 0.5, extra: 0.3, crs: null };
   const SHAPES = ['rect', 'circle', 'poly'];
   function normalizeParams(n, o) {
     n.shape = SHAPES.includes(o && o.shape) ? o.shape : 'rect';
     n.poly = n.shape === 'poly' ? P.normPoly(o && o.poly) : null; if (n.shape === 'poly' && !n.poly) n.shape = 'rect';
     n.side = o && o.side === 'in' ? 'in' : 'out';
+    n.crs = n.shape === 'rect' && P.normCrs ? P.normCrs(o && o.crs) : null; // [V1 검토] 모서리별 R (포켓 따라가기)
   }
   const tanH = tool => Math.tan(toNum(tool.angle, 90) / 2 * Math.PI / 180);
   const tipR = tool => Math.max(0, toNum(tool.tip, 0)) / 2;

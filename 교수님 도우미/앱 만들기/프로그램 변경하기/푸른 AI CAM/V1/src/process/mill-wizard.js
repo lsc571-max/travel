@@ -13,7 +13,7 @@
   const DEF = {
     contour: { kind: 'contour', shape: 'rect', w: 60, h: 40, cr: 0, dia: 40, sides: 6, rot: 0, poly: null, side: 'out', depth: 5, thru: false, brk: 1, rough: true, finish: true, toolNo: 0, stepdown: 0, allowWall: 0.2, sideWidth: 0, stepover: 50 },
     face: { kind: 'face', depth: 0.5, toolNo: 0, stepdown: 0, stepover: 70, margin: 2 },
-    chamfer: { kind: 'chamfer', shape: 'rect', w: 60, h: 40, cr: 0, dia: 10, sides: 6, rot: 0, poly: null, side: 'out', cw: 0.5, extra: 0.3, toolNo: 0, follow: '' } // [V0.10] follow = 모양·위치를 따라갈 가공(포켓·윤곽 그룹)의 id
+    chamfer: { kind: 'chamfer', shape: 'rect', w: 60, h: 40, cr: 0, dia: 10, sides: 6, rot: 0, poly: null, side: 'out', cw: 0.5, extra: 0.3, toolNo: 0, follow: '', crEach: false, crs: null } // [V0.10] follow = 모양·위치를 따라갈 가공(포켓·윤곽 그룹)의 id
   };
   function newMillSpec(kind, extra) { return Object.assign(P.clone(DEF[kind]), extra || {}); }
   function normalizeMillSpec(s) {
@@ -27,7 +27,9 @@
       else if (k === 'side') o.side = s.side === 'in' ? 'in' : 'out';
       else if (k === 'poly') o.poly = P.normPoly(s.poly);
       else if (k === 'follow') o.follow = typeof s.follow === 'string' ? s.follow.slice(0, 60) : '';
+      else if (k === 'crs') o.crs = P.normCrs ? P.normCrs(s.crs) : null; // [V1 검토] 따라가는 포켓의 모서리별 R
     });
+    if ('crEach' in o && (!o.crs || o.shape !== 'rect')) { o.crEach = false; o.crs = null; }
     if (o.shape === 'poly' && !o.poly) o.shape = 'rect';
     o.toolNo = Math.max(0, Math.round(o.toolNo || 0));
     return o;
@@ -133,6 +135,10 @@
       const sp = g.spec, ss = src.spec;
       ['shape', 'w', 'h', 'cr', 'dia', 'sides', 'rot'].forEach(k => { if (ss[k] !== undefined && sp[k] !== ss[k]) { sp[k] = ss[k]; changed++; } });
       if (JSON.stringify(sp.poly || null) !== JSON.stringify(ss.poly || null)) { sp.poly = ss.poly ? P.clone(ss.poly) : null; changed++; }
+      // [V1 검토] 모서리별 R 도 따라감 (예전엔 cr 만 따라가서 R 이 작은 모서리에서 모따기 공구가 윗면을 파고들었음)
+      const each = !!(ss.shape === 'rect' && ss.crEach && Array.isArray(ss.crs)), crs = each ? ss.crs.slice() : null;
+      if (!!sp.crEach !== each) { sp.crEach = each; changed++; }
+      if (JSON.stringify(sp.crs || null) !== JSON.stringify(crs)) { sp.crs = crs; changed++; }
       const side = ss.kind === 'pocket' ? 'in' : (ss.side === 'in' ? 'in' : 'out');
       if (sp.side !== side) { sp.side = side; changed++; }
       const sig = a => a.map(h => h.x + ',' + h.y).join(';');

@@ -13096,7 +13096,7 @@ DEALINGS IN THE SOFTWARE.
   const WEAR_MAX = 0.05, FIX_MAX = 0.5;
   // [V1] 모서리 k 의 R (k: 0 오른위, 1 왼위, 2 왼아래, 3 오른아래)
   const crk = (o, k) => Array.isArray(o.crs) && o.crs.length === 4 ? toNum(o.crs[k], 0) : toNum(o.cr, 0);
-  function normCrs(a) { if (!Array.isArray(a) || a.length !== 4) return null; const v = a.map(x => toNum(x, NaN)); return v.every(x => isFinite(x) && x >= 0 && x < 1e4) ? v.map(r3) : null; }
+  function normCrs(a) { if (!Array.isArray(a) || a.length !== 4) return null; const v = a.map(x => toNum(x, NaN)); return v.every(x => isFinite(x) && x < 1e4) ? v.map(x => r3(Math.max(0, x))) : null; } // [V1 검토] 음수 R 은 0 (예전엔 모서리별 R 전체가 조용히 사라짐)
   // [V1] 면별 보정으로 옮긴 포켓 중심
   const shiftC = (pk, c) => { const ox = toNum(pk && pk.ox, 0), oy = toNum(pk && pk.oy, 0); return ox || oy ? { x: c.x + ox, y: c.y + oy } : c; };
   // [V0.5] 단계별 추가 매개변수
@@ -13273,7 +13273,8 @@ DEALINGS IN THE SOFTWARE.
     }
     const A = pk.w / 2 - rt - aw, B = pk.h / 2 - rt - aw;
     if (!(A > 1e-6 && B > 1e-6)) return null;
-    const each = Array.isArray(pk.crs) && pk.crs.length === 4, rc0 = Math.max(0, toNum(pk.cr, 0) - rt - aw), rcs = each ? [0, 1, 2, 3].map(k => Math.max(0, crk(pk, k) - rt - aw)) : null, M = Math.min(A, B);
+    const sn = v => (aw < 0 && v < 0.005 ? 0 : v); // [V1 검토] 마모 보정(벽을 바깥으로)으로 R≈공구 반경일 때 0.001mm 짜리 원호가 생겨 NC 가 막히던 것 → 0 (모서리 쪽 덜 깎임 ≤0.005, 안전 쪽)
+    const each = Array.isArray(pk.crs) && pk.crs.length === 4, rc0 = sn(Math.max(0, toNum(pk.cr, 0) - rt - aw)), rcs = each ? [0, 1, 2, 3].map(k => sn(Math.max(0, crk(pk, k) - rt - aw))) : null, M = Math.min(A, B);
     const n = Math.max(1, Math.ceil(M / so - 1e-9)), sp = M / n, out = [];
     for (let i = 0; i < n; i++) { const d = i * sp, a = A - d, b = B - d, cap = v => Math.min(Math.max(0, v - d), Math.min(a, b)); out.push({ type: 'rect', a, b, r: each ? rcs.map(cap) : cap(rc0) }); } // [V1] 모서리별 R 이면 r 이 4개
     const inner = out[out.length - 1];
@@ -13463,7 +13464,7 @@ DEALINGS IN THE SOFTWARE.
     if (!(wear >= 0 && wear <= WEAR_MAX + EPS)) add('error', 9, on + ': 마모 보정은 0~' + WEAR_MAX + 'mm 여야 합니다 (현재 ' + op.wear + ').');
     else if (wear > 0 && kind !== 'wall') add('error', 9, on + ': 마모 보정(아래쪽 더 깎기)은 측벽 정삭 공정에만 씁니다.');
     else if (wear > 0 && hasProf(op)) add('error', 9, on + ': 구배·R 이 있는 측벽에는 마모 보정을 쓰지 않습니다.');
-    else if (wear > 0) add('info', 9, on + ': 마모 보정 — 측벽을 단으로 나눠 아래로 갈수록 조금씩 더 깎습니다 (맨 아래 ' + r3(wear) + 'mm 더). 도면 공차 안인지 확인하세요.');
+    else if (wear > 0) add('info', 9, on + ': 마모 보정 — 측벽을 단으로 나눠 아래로 갈수록 벽을 조금씩 더 바깥으로 깎습니다 (맨 아래 ' + r3(wear) + 'mm). 공구 옆면이 위쪽도 지나가므로 닳지 않은 공구라면 벽 전체가 최대 ' + r3(wear) + 'mm 커질 수 있습니다 — 도면 공차 안인지 확인하세요.');
     // [V1] 면별 보정으로 옮긴 중심 (한 면 최대 0.5mm → 중심 이동 0.25mm 이내)
     if (Math.abs(toNum(op.ox, 0)) > FIX_MAX / 2 + EPS || Math.abs(toNum(op.oy, 0)) > FIX_MAX / 2 + EPS) add('error', 9, on + ': 면별 보정이 너무 큽니다 (한 면에 ' + FIX_MAX + 'mm 이하).');
     if (op.fixRun) add('info', 9, on + ': 보정 가공 — 원래 치수로 이미 깎인 포켓을 다시 깎습니다 (가공 뒤 원점을 다시 잡지 말 것).');
@@ -13498,7 +13499,7 @@ DEALINGS IN THE SOFTWARE.
       if (op.thru && Rf > 0) add('warn', 5, on + ': 관통 포켓에는 바닥 R 이 의미가 없습니다.');
       if (kind === 'profile') add('info', 9, on + ': 측벽 형상은 평 엔드밀로 ' + ps + 'mm 계단씩 깎습니다 (곡면은 계단 근사). 구배 ' + dr + '° · 입구 R' + Rt + ' · 바닥 R' + Rf + ', 가장 안쪽 ' + r3(ins) + 'mm');
     } else if (kind === 'profile') add('error', 5, on + ': 구배·입구 R·바닥 R 이 모두 0 이라 측벽 형상 정삭이 필요 없습니다.');
-    if (op.entry === 'drill') {
+    if (op.entry === 'drill' && !op.fixRun) { // [V1 검토] 보정 가공은 이미 뚫린 포켓 안으로 들어가므로 선가공 구멍을 다시 요구하지 않음 (검증은 깎인 상태를 이어받아 확인)
       // 선가공 구멍: 같은 그룹의 앞 공정 중 진입점에 뚫는 드릴 (지름 ≥ 엔드밀 50%, 끝이 첫 단계 바닥까지)
       const ex = op.shape === 'poly' ? toNum(op.ex, 0) : toNum(op.ox, 0), ey = op.shape === 'poly' ? toNum(op.ey, 0) : toNum(op.oy, 0), zNeed = sg.levels.filter(L => !L.wall).reduce((m, L) => Math.min(m, L.z), 0);
       const tmap = P.toolMap(machine);
@@ -13653,11 +13654,25 @@ DEALINGS IN THE SOFTWARE.
     return { sx: first[0], sy: first[1], moves: B.M };
   }
   // 검증기용 허용 영역: 코너마다 공구 지름 원, 바닥 = 포켓 바닥 − extra
+  // [V1 검토] 나선: 원 대신 '나선 원(중심 c, 반경 rh) + 코너 자리 q' 를 감싼 볼록 영역을 공구 반경만큼 넓힌 것.
+  //   → 벽 쪽으로는 수직 찍기 원보다 넓어지지 않는다 (예전에는 지름을 5·rh 키워서 바깥으로 1.5mm 더 파도 통과했음).
+  function hull(pts) {
+    const a = pts.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]), cr = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+    const lo = [], up = [];
+    a.forEach(p => { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+    a.slice().reverse().forEach(p => { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); });
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
   function regions(o, h, st, tool) {
     if (!tool || !(tool.dia > 0)) return [];
-    const floorZ = -depthOf(o, st);
-    const sp = toNum(o.how, 0) === 1 ? 5 * helixR(tool) : 0; // [V1] 나선의 공구 중심은 수직 하강 자리에서 (1+√2)·rh 안에 있음
-    return centers(o, tool).map(q => ({ shape: 'circle', cx: r3(h.x + q[0]), cy: r3(h.y + q[1]), w: 0, h: 0, cr: 0, dia: r3(tool.dia + 0.02 + sp), floorZ, corner: true }));
+    const floorZ = -depthOf(o, st), R = tool.dia / 2 + 0.01;
+    if (toNum(o.how, 0) !== 1) return centers(o, tool).map(q => ({ shape: 'circle', cx: r3(h.x + q[0]), cy: r3(h.y + q[1]), w: 0, h: 0, cr: 0, dia: r3(tool.dia + 0.02), floorZ, corner: true }));
+    const N = 72, k = 1 / Math.cos(Math.PI / N); // 원에 외접하는 다각형 (안쪽으로 줄어 정상 경로가 막히지 않게)
+    const ring = (cx, cy, rr) => { const out = []; for (let i = 0; i < N; i++) { const a = 2 * Math.PI * i / N; out.push([cx + rr * k * Math.cos(a), cy + rr * k * Math.sin(a)]); } return out; };
+    return centers(o, tool).map(q => {
+      const hc = helixC(o, tool, q), cx = h.x + hc.c[0], cy = h.y + hc.c[1], qx = h.x + q[0], qy = h.y + q[1];
+      return { kind: 'area', outer: hull(ring(cx, cy, hc.rh + R).concat(ring(qx, qy, R))), islands: [], floorZ, corner: true };
+    });
   }
   function validate(ctx) {
     const { op, oi, ops, tool, d, on, add } = ctx;
@@ -14005,12 +14020,13 @@ DEALINGS IN THE SOFTWARE.
   'use strict';
   const P = root.PCAM, H = P.HOLE, G = P.GEOM, MC = P.MILL;
   const { toNum, r3, EPS } = P;
-  const PARAMS = { shape: 'rect', w: 60, h: 40, cr: 0, dia: 10, poly: null, side: 'out', cw: 0.5, extra: 0.3 };
+  const PARAMS = { shape: 'rect', w: 60, h: 40, cr: 0, dia: 10, poly: null, side: 'out', cw: 0.5, extra: 0.3, crs: null };
   const SHAPES = ['rect', 'circle', 'poly'];
   function normalizeParams(n, o) {
     n.shape = SHAPES.includes(o && o.shape) ? o.shape : 'rect';
     n.poly = n.shape === 'poly' ? P.normPoly(o && o.poly) : null; if (n.shape === 'poly' && !n.poly) n.shape = 'rect';
     n.side = o && o.side === 'in' ? 'in' : 'out';
+    n.crs = n.shape === 'rect' && P.normCrs ? P.normCrs(o && o.crs) : null; // [V1 검토] 모서리별 R (포켓 따라가기)
   }
   const tanH = tool => Math.tan(toNum(tool.angle, 90) / 2 * Math.PI / 180);
   const tipR = tool => Math.max(0, toNum(tool.tip, 0)) / 2;
@@ -14863,7 +14879,9 @@ DEALINGS IN THE SOFTWARE.
  *   - 모서리별 코너 R (crEach + crs[오른위, 왼위, 왼아래, 오른아래])
  *   - 면별 보정 (fixXp·fixXm·fixYp·fixYm: 사각 네 벽, fixD: 원형 지름, fixZ: 바닥) — 잰 값이 도면보다 작을 때 '더 깎을 양'(0~0.5mm).
  *     포켓을 그만큼 넓히고(중심 ox, oy 이동) 깊게 만든다. opt.fixRun 이면 '보정 가공'(이미 원래 치수로 깎은 포켓의 정삭만 다시)만 구성.
- *   - 마모 보정 (wear 0~0.05mm): 측벽 정삭이 아래로 갈수록 조금 더 깎음
+ *   - 마모 보정 (wear 0~0.05mm): 측벽 정삭을 단으로 나눠 아래로 갈수록 벽을 조금 더 바깥으로 (맨 아래 단 +wear).
+ *     [V1 검토] 공구 옆면이 위쪽 벽도 같이 지나가므로, 닳지 않은 공구라면 벽 전체가 최대 +wear 까지 커질 수 있다 → 닳거나 휘는 공구로 아래쪽에 살이 남을 때만.
+ *     마모 보정을 켜면 정삭은 바닥 먼저 (측벽 먼저면 맨 아래 띠가 원래 치수로 다시 깎임)
  *   - 코너 파기 방식 (cornerHow: 'plunge' 수직 찍기 | 'helix' 돌면서 내려가기)
  *   - 정삭 순서 (finishOrder: 'floor' 바닥 먼저 | 'wall' 측벽 먼저)
  * 의존: engine/*, ops/pocket.js, process/hole-wizard.js (공구 추가·이름 공용)
@@ -14878,7 +14896,7 @@ DEALINGS IN THE SOFTWARE.
     // [V0.5] semi(중삭)·finishMode('split' = 바닥 정삭 + 측벽 정삭 따로, 'both' = 한 공정)·entry(진입)·relief(모서리 릴리프 구멍)
     return Object.assign({ kind: 'pocket', shape: 'rect', w: 40, h: 30, cr: 5, dia: 30, poly: null, depth: 5, thru: false, brk: 1, rough: true, finish: true, toolNo: 0, stepover: 50, stepdown: 0, allowWall: 0.2, allowFloor: 0.1,
       sides: 6, rot: 0, draft: 0, topR: 0, floorR: 0, profStep: 0.2, semi: false, semiStep: 0, semiWall: 0.1, semiFloor: 0.05, finishMode: 'split', finishFloor: true, finishWall: true, wallStep: 0, entry: 'helix', relief: false, corner: 'none', cornerExtra: 0.1,
-      crEach: false, crs: null, fixXp: 0, fixXm: 0, fixYp: 0, fixYm: 0, fixZ: 0, fixD: 0, wear: 0, cornerHow: 'plunge', finishOrder: 'floor' }, extra || {}); // [V0.10] corner: 'none' | 'drill'(모서리에 드릴 먼저 = relief) | 'mill'(엔드밀로 코너 파기)
+      crEach: false, crs: null, fixXp: 0, fixXm: 0, fixYp: 0, fixYm: 0, fixZ: 0, fixD: 0, wear: 0, cornerHow: 'plunge', finishOrder: 'floor', fixRef: '' }, extra || {}); // [V0.10] corner: 'none' | 'drill'(모서리에 드릴 먼저 = relief) | 'mill'(엔드밀로 코너 파기)
   }
   function normalizePocketSpec(s) {
     const d = newPocketSpec(), o = { kind: 'pocket' };
@@ -14888,6 +14906,7 @@ DEALINGS IN THE SOFTWARE.
       else if (typeof d[k] === 'boolean') o[k] = typeof s[k] === 'boolean' ? s[k] : d[k];
       else if (k === 'shape') o[k] = ['circle', 'poly', 'ngon'].includes(s[k]) ? s[k] : 'rect';
       else if (k === 'poly') o.poly = P.normPoly(s.poly);
+      else if (k === 'fixRef') o.fixRef = typeof s.fixRef === 'string' ? s.fixRef.slice(0, 16) : ''; // [V1 검토] 보정값을 넣을 때의 원래 입력 지문
     });
     o.finishMode = s.finishMode === 'split' ? 'split' : 'both'; // 이전 버전 파일(값 없음)은 한 공정 정삭
     o.entry = (P.POCKET_ENTRIES || ['helix']).includes(s.entry) ? s.entry : 'helix';
@@ -14901,13 +14920,16 @@ DEALINGS IN THE SOFTWARE.
     o.crs = P.normCrs ? P.normCrs(s.crs) : null; if (!o.crs) o.crEach = false;
     o.cornerHow = s.cornerHow === 'helix' ? 'helix' : 'plunge';
     o.finishOrder = s.finishOrder === 'wall' ? 'wall' : 'floor';
+    // [V1 검토] 파일에서 터무니없는 값이 와도 경로 계산이 멈추지 않게 (범위 밖은 그대로 오류로 표시됨)
+    ['fixXp', 'fixXm', 'fixYp', 'fixYm', 'fixZ', 'fixD'].forEach(k => { o[k] = Math.max(-1, Math.min(1, o[k])); });
+    o.wear = Math.max(0, Math.min(1, o.wear));
     return o;
   }
 
   // [V1] 면별 보정 값 (사각: 네 벽, 원형: 지름, 공통: 바닥). any = 하나라도 있음
   function pocketFix(spec) {
     const n = k => toNum(spec[k], 0), rect = spec.shape === 'rect', circ = spec.shape === 'circle';
-    const f = { xp: rect ? n('fixXp') : 0, xm: rect ? n('fixXm') : 0, yp: rect ? n('fixYp') : 0, ym: rect ? n('fixYm') : 0, d: circ ? n('fixD') : 0, z: spec.thru ? 0 : n('fixZ') };
+    const f = { xp: rect ? n('fixXp') : 0, xm: rect ? n('fixXm') : 0, yp: rect ? n('fixYp') : 0, ym: rect ? n('fixYm') : 0, d: circ ? n('fixD') : 0, z: spec.thru || !(rect || circ) ? 0 : n('fixZ') }; // [V1 검토] 바닥 보정도 사각·원형만 (다각·자유 형상은 쓰지 않음)
     f.side = rect ? Math.max(f.xp, f.xm, f.yp, f.ym) : circ ? f.d / 2 : 0;
     f.any = [f.xp, f.xm, f.yp, f.ym, f.d, f.z].some(v => Math.abs(v) > 1e-9);
     f.other = !rect && !circ && ['fixXp', 'fixXm', 'fixYp', 'fixYm', 'fixD', 'fixZ'].some(k => Math.abs(n(k)) > 1e-9); // 다각·자유 형상은 지원하지 않음
@@ -14929,6 +14951,12 @@ DEALINGS IN THE SOFTWARE.
     if (fx.other) notes.push({ level: 'warn', msg: '면별 보정은 사각·원형 포켓에만 씁니다 (넣은 보정값은 쓰지 않음).' });
     if (fx.any && toNum(spec.draft, 0) + toNum(spec.topR, 0) + toNum(spec.floorR, 0) > 1e-6) notes.push({ level: 'error', block: true, msg: '구배·R 이 있는 측벽에는 면별 보정을 쓰지 않습니다.' });
     if (fixRun && !fx.any) return { ops: [], notes: [{ level: 'info', msg: '보정값이 없어 보정 가공에서 뺍니다.' }], missing, spec: spec0, fix: fx };
+    // [V1 검토] 보정 가공은 원래 가공과 같은 공구로 (치수가 커져 더 큰 공구가 골라지면 모서리 R·잔삭 상태가 달라짐)
+    if (fixRun && !(spec.toolNo > 0)) {
+      const s0 = Object.assign({}, spec); FIX_KEYS.forEach(k => { s0[k] = 0; });
+      const bop = planPocketSpec(s0, machine, stock).ops.find(o => /^pocket(Rough|Semi|Finish|Floor|Wall)$/.test(o.type));
+      if (bop) spec = Object.assign({}, spec, { toolNo: bop.toolNo });
+    }
     if (fx.any) {
       // 보정한 치수로 포켓을 다시 정의 (원래 입력값은 spec 에 그대로 두고, 공정에만 반영)
       spec = Object.assign({}, spec, { w: r3(toNum(spec.w, 0) + fx.xp + fx.xm), h: r3(toNum(spec.h, 0) + fx.yp + fx.ym), dia: r3(toNum(spec.dia, 0) + fx.d), depth: r3(toNum(spec.depth, 0) + fx.z) });
@@ -15022,7 +15050,10 @@ DEALINGS IN THE SOFTWARE.
         const wear1 = wear <= (P.WEAR_MAX || 0.05) + 1e-9 ? wear : 0;
         const floorOp = () => { if (spec.finishFloor && pf > 1e-9) { ops.push(P.newOp('pocketFloor', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: pw, allowFloor: pf, auto: true }))); names.push('바닥 정삭'); pf = 0; } };
         const wallOp = () => { if (spec.finishWall && pw > 1e-9) { ops.push(P.newOp('pocketWall', tool.no, Object.assign({}, base, { stepover: 40, stepdown: ap, allowWall: pw, allowFloor: pf, wallStep: Math.max(0, spec.wallStep), wear: wear1, auto: true }))); names.push('측벽 정삭' + (spec.wallStep > 0 ? '(' + spec.wallStep + 'mm씩)' : '') + (wear1 > 0 ? '(아래 +' + wear1 + ')' : '')); pw = 0; } };
-        if (spec.finishOrder === 'wall') { wallOp(); floorOp(); } else { floorOp(); wallOp(); } // [V1] 정삭 순서: 측벽 먼저면 바닥 여유를 남긴 채 벽을 깎고, 바닥 정삭이 벽까지 마무리
+        // [V1 검토] 마모 보정을 쓰면 바닥 먼저: 측벽 먼저면 맨 아래 띠(바닥 여유 높이)를 바닥 정삭이 원래 치수로 다시 깎아 보정이 사라짐
+        const wallFirst = spec.finishOrder === 'wall' && !(wear1 > 0 && spec.finishWall && spec.finishFloor && pf > 1e-9);
+        if (spec.finishOrder === 'wall' && !wallFirst) notes.push({ level: 'info', msg: '아래쪽 더 깎기(마모 보정)를 켜서 정삭은 바닥 먼저 합니다 (측벽 먼저면 맨 아래 띠가 바닥 정삭에서 원래 치수로 다시 깎여 보정이 없어집니다).' });
+        if (wallFirst) { wallOp(); floorOp(); } else { floorOp(); wallOp(); } // [V1] 정삭 순서: 측벽 먼저면 바닥 여유를 남긴 채 벽을 깎고, 바닥 정삭이 벽까지 마무리
         if (!spec.finishFloor && !spec.finishWall) notes.push({ level: 'warn', msg: '정삭(바닥·측벽)을 하나도 고르지 않았습니다.' });
       }
       // [V0.10] 코너 처리 — 엔드밀로 코너 파기: 측벽을 다 깎은 뒤, 네 모서리를 위에서 아래로 (바닥보다 조금 더)
@@ -15101,7 +15132,9 @@ DEALINGS IN THE SOFTWARE.
       const n = Math.max(3, Math.min(24, Math.round(toNum(sp.sides, 6))));
       return { shape: 'poly', w: sp.w, h: sp.h, cr: sp.cr, dia: sp.dia, poly: { outer: P.GEOM.ngonPoly(n, toNum(sp.dia, 0) / 2, toNum(sp.rot, 0), toNum(sp.cr, 0)).map(p => [r3(p[0]), r3(p[1])]), islands: [], name: n + '각' + (sp.cr > 0 ? ' R' + sp.cr : '') }, side: sp.side };
     }
-    return { shape: sp.shape, w: sp.w, h: sp.h, cr: sp.cr, dia: sp.dia, poly: sp.shape === 'poly' ? sp.poly : null, side: sp.side };
+    const g = { shape: sp.shape, w: sp.w, h: sp.h, cr: sp.cr, dia: sp.dia, poly: sp.shape === 'poly' ? sp.poly : null, side: sp.side };
+    if (sp.kind === 'chamfer' && sp.shape === 'rect' && sp.crEach && Array.isArray(sp.crs)) g.crs = sp.crs.slice(); // [V1 검토] 모따기도 모서리별 R
+    return g;
   }
   /* [V1] 보정 가공 모드: 프로젝트를 둘로 나눈다
    *   base = 원래 치수(보정값 0)로 다시 구성한 프로젝트 → 이미 기계에서 깎은 상태. 이 NC 의 검증 결과(깎인 상태)를 보정 가공 검증이 이어받는다
@@ -15120,8 +15153,15 @@ DEALINGS IN THE SOFTWARE.
     run.groups.forEach(g => { g.ops = planPocketSpec(g.spec, machine, project.stock, { fixRun: true }).ops; });
     return { base, run, n: run.groups.length };
   }
+  // [V1 검토] 보정값을 넣을 때의 '원래 입력' 지문: 보정값을 뺀 간편 입력 + 위치 + 소재 + 원래 공정의 공구(번호·지름).
+  //   보정 가공 때 지금 값과 다르면 = 깎은 뒤 다른 값이 바뀜 → 이어받는 '깎인 상태'가 실제와 달라 위험 → NC 차단
+  function pocketFixRef(g, machine, stock) {
+    const s = normalizePocketSpec(g.spec || {}); FIX_KEYS.forEach(k => { s[k] = 0; }); s.fixRef = '';
+    const tm = toolMap(machine), ops = planPocketSpec(s, machine, stock).ops.map(o => [o.type, o.toolNo, (tm.get(o.toolNo) || {}).dia]);
+    return P.ncHash(JSON.stringify({ s, h: (g.holes || []).map(h => [h.x, h.y]), st: stock, ops }));
+  }
   const hasFix = project => (project.groups || []).some(g => g.spec && g.spec.kind === 'pocket' && pocketFix(normalizePocketSpec(g.spec)).any);
-  Object.assign(P, { newPocketSpec, normalizePocketSpec, planPocketSpec, AP_FACTOR, specGeo, pocketFix, pocketFixText: fixText, fixProjects, projectHasFix: hasFix, FIX_KEYS });
+  Object.assign(P, { newPocketSpec, normalizePocketSpec, planPocketSpec, AP_FACTOR, specGeo, pocketFix, pocketFixText: fixText, fixProjects, projectHasFix: hasFix, FIX_KEYS, pocketFixRef });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 /* ==== process/mill-wizard.js ==== */
@@ -15140,7 +15180,7 @@ DEALINGS IN THE SOFTWARE.
   const DEF = {
     contour: { kind: 'contour', shape: 'rect', w: 60, h: 40, cr: 0, dia: 40, sides: 6, rot: 0, poly: null, side: 'out', depth: 5, thru: false, brk: 1, rough: true, finish: true, toolNo: 0, stepdown: 0, allowWall: 0.2, sideWidth: 0, stepover: 50 },
     face: { kind: 'face', depth: 0.5, toolNo: 0, stepdown: 0, stepover: 70, margin: 2 },
-    chamfer: { kind: 'chamfer', shape: 'rect', w: 60, h: 40, cr: 0, dia: 10, sides: 6, rot: 0, poly: null, side: 'out', cw: 0.5, extra: 0.3, toolNo: 0, follow: '' } // [V0.10] follow = 모양·위치를 따라갈 가공(포켓·윤곽 그룹)의 id
+    chamfer: { kind: 'chamfer', shape: 'rect', w: 60, h: 40, cr: 0, dia: 10, sides: 6, rot: 0, poly: null, side: 'out', cw: 0.5, extra: 0.3, toolNo: 0, follow: '', crEach: false, crs: null } // [V0.10] follow = 모양·위치를 따라갈 가공(포켓·윤곽 그룹)의 id
   };
   function newMillSpec(kind, extra) { return Object.assign(P.clone(DEF[kind]), extra || {}); }
   function normalizeMillSpec(s) {
@@ -15154,7 +15194,9 @@ DEALINGS IN THE SOFTWARE.
       else if (k === 'side') o.side = s.side === 'in' ? 'in' : 'out';
       else if (k === 'poly') o.poly = P.normPoly(s.poly);
       else if (k === 'follow') o.follow = typeof s.follow === 'string' ? s.follow.slice(0, 60) : '';
+      else if (k === 'crs') o.crs = P.normCrs ? P.normCrs(s.crs) : null; // [V1 검토] 따라가는 포켓의 모서리별 R
     });
+    if ('crEach' in o && (!o.crs || o.shape !== 'rect')) { o.crEach = false; o.crs = null; }
     if (o.shape === 'poly' && !o.poly) o.shape = 'rect';
     o.toolNo = Math.max(0, Math.round(o.toolNo || 0));
     return o;
@@ -15260,6 +15302,10 @@ DEALINGS IN THE SOFTWARE.
       const sp = g.spec, ss = src.spec;
       ['shape', 'w', 'h', 'cr', 'dia', 'sides', 'rot'].forEach(k => { if (ss[k] !== undefined && sp[k] !== ss[k]) { sp[k] = ss[k]; changed++; } });
       if (JSON.stringify(sp.poly || null) !== JSON.stringify(ss.poly || null)) { sp.poly = ss.poly ? P.clone(ss.poly) : null; changed++; }
+      // [V1 검토] 모서리별 R 도 따라감 (예전엔 cr 만 따라가서 R 이 작은 모서리에서 모따기 공구가 윗면을 파고들었음)
+      const each = !!(ss.shape === 'rect' && ss.crEach && Array.isArray(ss.crs)), crs = each ? ss.crs.slice() : null;
+      if (!!sp.crEach !== each) { sp.crEach = each; changed++; }
+      if (JSON.stringify(sp.crs || null) !== JSON.stringify(crs)) { sp.crs = crs; changed++; }
       const side = ss.kind === 'pocket' ? 'in' : (ss.side === 'in' ? 'in' : 'out');
       if (sp.side !== side) { sp.side = side; changed++; }
       const sig = a => a.map(h => h.x + ',' + h.y).join(';');
@@ -15572,6 +15618,11 @@ DEALINGS IN THE SOFTWARE.
         const plan0 = P.planHoleSpec(g.spec, machine, st, project.settings && project.settings.fixRun ? { fixRun: true } : undefined); // [V1] 보정 가공 모드는 보정 공정과 비교
         if (g.holes.length) plan0.missing.forEach(mm => add('error', 4, gname + ' ' + (g.spec.kind === 'tap' ? '탭' : '구멍') + ' 가공에 필요한 ' + (mm.type === 'tap' ? '탭 M' + mm.dia + '×' + mm.pitch : mm.type === 'center' ? '센터 드릴' : '드릴 Ø' + mm.dia) + ' 이(가) 장비에 없어 공정이 완성되지 않았습니다.', { gid: g.id }));
         if (g.holes.length) (plan0.notes || []).filter(n => n.block).forEach(n => add('error', 9, gname + ' ' + n.msg, { gid: g.id })); // [V1] 면별 보정·마모 보정 값 오류는 NC 차단
+        // [V1 검토] 보정 가공: 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재)이 바뀌었으면 차단 — 이어받는 '깎인 상태'가 실제와 다름
+        if (project.settings && project.settings.fixRun && g.spec.kind === 'pocket' && P.pocketFixRef && P.pocketFix(P.normalizePocketSpec(g.spec)).any) {
+          if (!g.spec.fixRef) add('error', 11, gname + ' 보정값을 넣을 때의 원래 값 기록이 없습니다. [잰 값으로 치수 보정] 창에서 보정을 다시 적용해 주세요.', { gid: g.id });
+          else if (g.spec.fixRef !== P.pocketFixRef(g, machine, st)) add('error', 11, gname + ' 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공은 원래 프로그램으로 깎은 상태를 이어받으므로, 값을 되돌리거나 — 바뀐 값으로 다시 깎았다면 — 다시 잰 뒤 보정을 다시 적용해 주세요.', { gid: g.id });
+        }
         // 공정 내용까지 비교 (되돌리기·장비 변경 뒤 오래된 공정이 남는 것 방지)
         const sig = o => { const def = P.OPS.get(o.type); return [o.type, o.toolNo, P.r3(+o.depth), o.depthMode, !!o.thru, P.r3(+o.brk), P.r3(+o.q), P.r3(+o.r), P.r3(+o.dwell), !!o.auto].concat(def && def.params ? Object.keys(def.params).map(k => typeof def.params[k] === 'number' ? P.r3(+o[k]) : JSON.stringify(o[k] === undefined ? null : o[k])) : []).join('|'); }; // [V0.4·V0.5] 밀링 매개변수(형상 포함) 모두 비교
         if (g.holes.length && (g.ops.length !== plan0.ops.length || g.ops.some((o, k) => sig(o) !== sig(plan0.ops[k])))) add('error', 11, gname + ' 간편 입력과 공정 목록이 일치하지 않습니다 (설정 변경 후 갱신되지 않음). 가공 방법을 다시 선택하거나 값을 다시 입력하세요.', { gid: g.id });
@@ -15744,6 +15795,11 @@ DEALINGS IN THE SOFTWARE.
     if (set.airFeed && set.restart) add('warn', 11, '[이미 깎인 곳은 빠르게 지나가기]와 [재시작 블록]을 함께 켰습니다. 재시작 블록으로 중간부터 실행할 때는 앞 공정이 모두 끝난 상태여야 합니다 — 앞 공정을 건너뛰면 빠른 이송으로 소재에 닿을 수 있습니다.');
     if (set.airFeed && set.firstRun) add('info', 11, '첫 가공 모드에서는 [이미 깎인 곳은 빠르게 지나가기]를 적용하지 않습니다 (이송을 낮춰 확인하는 모드).');
     // [V0.10] 모따기 따라가기 안내: 포켓·윤곽과 같은 자리에 있는데 따로 입력한 모따기 / 따라가던 가공이 없어진 모따기
+    // [V1 검토] 따라가는 모따기의 모양이 따라가는 가공과 다르면 차단 (화면은 고칠 때마다 맞추지만, 파일·외부 입력은 어긋날 수 있음 → 모따기 공구가 윗면을 파고듦)
+    if (P.syncFollow) {
+      const pc = { groups: P.clone(project.groups) };
+      if (P.syncFollow(pc) > 0) pc.groups.forEach((g2, i) => { const g = project.groups[i]; if (JSON.stringify(g2.spec) !== JSON.stringify(g.spec) || JSON.stringify(g2.holes.map(h => [h.x, h.y])) !== JSON.stringify(g.holes.map(h => [h.x, h.y]))) add('error', 5, '[' + g.name + '] 모따기 모양·위치가 따라가는 가공과 다릅니다 (모따기 공구가 윗면을 파고들 수 있음). 값을 하나 고치면 자동으로 다시 맞춰집니다.'); });
+    }
     if (P.followCandidate) project.groups.forEach(g => {
       const sp = g.spec; if (!sp || sp.kind !== 'chamfer') return;
       if (sp.follow && !P.followTarget(project, g)) { issues.push({ level: 'info', cat: 5, msg: '[' + g.name + '] 따라가던 가공이 없어져 지금 모양 그대로 둡니다. 다른 가공을 따라가게 하거나 직접 입력으로 바꿔 주세요.', ref: { gid: g.id }, advice: { kind: 'followLost', gid: g.id } }); return; }
@@ -15876,6 +15932,8 @@ DEALINGS IN THE SOFTWARE.
     const bottom = -(stock.sz + toNum(stock.under, 0));
     const tm = toolMap(machine);
     const drilled = new Map(); // 위치별 드릴 구멍 기록 (탭 기초 구멍 확인용)
+    // [V1 검토] 보정 가공 NC 는 '원래 프로그램으로 깎은 상태'를 이어받아야만 검증할 수 있다 (생소재 기준이면 하강 검사가 의미 없음 — 헬리컬 미지원 장비 등)
+    if (/\(CORRECTION RUN/.test(String(text)) && !ctx.carryIn) E(1, '보정 가공 NC 입니다 — 원래 프로그램으로 깎은 상태 없이(생소재 기준) 검증할 수 없습니다. 보정 가공 모드에서 다시 검증하세요.');
     const cuts = [], motions = []; // 절삭 이동 끝점(교차 비교) · 전체 이동(3D 시뮬레이션용)
     const regions = ctx.pockets || []; // 포켓 영역 (모델 데이터에서 계산, 과삭 검사)
     const zHome = toNum(ctx.settings && ctx.settings.initialZ, 50) + 50; // 원점 복귀 높이 (표시용)
@@ -17350,7 +17408,7 @@ DEALINGS IN THE SOFTWARE.
   /* ---------------- [V0.6] 용어집 (처음 쓰는 분을 위한 풀이) ---------------- */
   const GLOSS = [
     ['치수 보정 (보정 가공)', '가공한 뒤 재 보니 포켓이 도면보다 작게(살이 남게) 나왔을 때, 그 면만 더 깎는 것입니다. 포켓의 [치수 보정]에서 잰 값을 넣으면 더 깎을 양을 계산합니다. [보정 가공만 NC 로]를 누르면 보정한 포켓의 정삭만 들어 있는 NC 가 나옵니다 — 원래 프로그램을 다 깎은 뒤 원점을 다시 잡지 말고 실행합니다.'],
-    ['마모 보정 (아래쪽 더 깎기)', '엔드밀이 닳으면 측벽 아래쪽이 덜 깎여 살이 남습니다. 측벽 정삭을 단으로 나눠 맨 아래를 0.01~0.05mm(보통 0.02) 더 깎고 위로 갈수록 줄입니다. 새 공구에는 쓰지 않습니다.'],
+    ['마모 보정 (아래쪽 더 깎기)', '엔드밀이 닳거나 휘면 측벽 아래쪽이 덜 깎여 살이 남습니다. 측벽 정삭을 단으로 나눠 맨 아래 단을 0.01~0.05mm(보통 0.02) 더 바깥으로 깎습니다. 공구 옆면이 위쪽 벽도 지나가므로 닳지 않은 공구라면 벽 전체가 그만큼 커질 수 있습니다 — 아래에 살이 남을 때만 쓰고, 새 공구에는 쓰지 않습니다. 켜면 정삭은 바닥 먼저 합니다.'],
     ['코너 돌며 파기 (나선)', '직각 코너를 만들 때 엔드밀을 수직으로 찍어 내리지 않고, 모서리에서 작은 원을 그리며 천천히 내려간 뒤 바닥에서 모서리로 옆으로 들어가 마무리합니다. 벽 밖으로 파고드는 양은 수직 찍기와 같습니다.'],
     ['따라가기 (모따기)', '모따기가 포켓·윤곽의 모양과 위치를 그대로 가져다 쓰는 연결입니다. 포켓 크기를 바꾸면 모따기도 같이 바뀝니다. 모따기의 [따라갈 가공]에서 고르거나, 포켓의 ⋯ 메뉴 [이 모양에 모따기 추가]로 만듭니다.'],
     ['가공 순서 자동 정리', '포켓·윤곽을 먼저 깎으면 그 벽에 걸친 구멍에서 드릴 끝이 벽 모서리에 닿아 한쪽으로 밀립니다. 켜 두면 그런 구멍만 포켓보다 먼저 뚫습니다. [원점·NC 출력] → [순서·깊이 기준].'],
@@ -17469,7 +17527,9 @@ DEALINGS IN THE SOFTWARE.
   // [V1] 숫자 읽기: 쉼표·전각 숫자·유니코드 빼기(−)·앞뒤 공백 허용, 그 밖의 글자가 섞이면 null (예전 parseFloat 는 '1.2abc' 를 1.2 로 받았음)
   function parseNum(raw) {
     let t = String(raw == null ? '' : raw).trim().replace(/[\uFF10-\uFF19]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[\u2212\uFF0D]/g, '-').replace(/\uFF0E/g, '.');
-    if (/^-?\d*,\d+$/.test(t)) t = t.replace(',', '.'); // 0,2 → 0.2 (한 개만; 1,000 처럼 천 단위는 숫자가 아님)
+    // 0,2 → 0.2 (쉼표 한 개만). [V1 검토] 1,000 · 12,500 처럼 '0 이 아닌 정수 + 쉼표 + 숫자 3개' 는 천 단위인지 소수인지 알 수 없어 받지 않음 (1 로 읽히던 문제)
+    if (/^-?[1-9]\d*,\d{3}$/.test(t)) return null;
+    if (/^-?\d*,\d+$/.test(t)) t = t.replace(',', '.');
     t = t.replace(/\s+/g, '');
     if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) return null;
     const v = Number(t); return isFinite(v) ? v : null;
@@ -18344,7 +18404,7 @@ DEALINGS IN THE SOFTWARE.
     const w = Math.max(0, +sp.wear || 0), on = w > 0;
     const chip = (v, l) => u.btn(l, () => mutate(() => { sp.wear = v; }), 'sm chip' + (Math.abs(w - v) < 1e-9 ? ' on' : ''), 'data-wear="' + v + '"');
     return '<div class="wearbox' + (on ? ' on' : '') + '">' + PIC.wear + '<div class="wb"><b>아래쪽 더 깎기 <small>(공구 마모 보정)</small></b>' +
-      '<small>닳은 엔드밀은 아래로 갈수록 덜 깎입니다. 맨 아래를 이만큼 더 깎고 위로 갈수록 줄입니다 (그림은 과장). 새 공구는 끄세요.</small>' +
+      '<small>닳거나 휘는 엔드밀은 아래쪽이 덜 깎여 살이 남습니다. 측벽 정삭을 단으로 나눠 맨 아래 단을 이만큼 더 바깥으로 깎습니다 (그림은 과장). 공구 옆면이 위쪽도 지나가므로 <b>새 공구라면 벽 전체가 이만큼 커질 수 있습니다</b> — 아래에 살이 남을 때만 쓰세요. 켜면 정삭은 바닥 먼저 합니다.</small>' +
       '<div class="row wrap">' + chip(0, '끔') + chip(0.01, '0.01') + chip(0.02, '0.02 (권장)') + chip(0.03, '0.03') +
       '<span class="wnum">' + u.num(w, v => mutate(() => { sp.wear = v; }), 'aria-label="마모 보정 (mm)" style="width:84px"') + '<small>mm</small></span></div>' +
       (w > (C.WEAR_MAX || 0.05) + 1e-9 ? '<div class="note error">✖ 0~' + (C.WEAR_MAX || 0.05) + 'mm 만 넣을 수 있습니다 (보통 0.02). 0.2 를 넣으셨다면 0.02 인지 확인하세요. ' + u.btn('0.02 로 바꾸기', () => mutate(() => { sp.wear = 0.02; }), 'sm') + '</div>' : '') + '</div></div>';
@@ -18380,9 +18440,10 @@ DEALINGS IN THE SOFTWARE.
         '<div class="row">' + u.btn(ico('i-r-props') + '잰 값으로 보정하기…', () => openFixDlg(g), 'primary', 'id="btnFixOpen"') + '</div>';
       return h;
     }
+    if (sp.fixRef && sp.fixRef !== C.pocketFixRef(g, machine(), P.stock)) h += '<div class="note error" data-sec="fixstale">✖ 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공 NC 는 막힙니다 — 값을 되돌리거나, 다시 깎았다면 다시 재서 보정을 다시 적용하세요.</div>';
     h += '<div class="fixsum">' + fixPlan(sp, fx) + '<div><b class="big">' + esc(C.pocketFixText(fx)) + ' mm 더 깎기</b>' +
       '<small>' + (P.settings.fixRun ? 'NC 에는 <b>보정한 포켓의 정삭만</b> 나갑니다 (원래 치수로 깎은 상태를 이어받아 검증).' : '지금 NC 는 <b>전체 프로그램에 보정을 반영</b>한 것입니다 (다음 제품부터 이 치수로). 이미 깎은 제품을 고치려면 아래 [보정 가공만 NC 로]를 누르세요.') + '</small></div></div>' +
-      '<div class="row wrap">' + u.btn('보정 고치기…', () => openFixDlg(g), 'sm', 'id="btnFixOpen"') + u.btn('보정 지우기', () => mutate(() => { C.FIX_KEYS.forEach(k => { sp[k] = 0; }); }), 'sm') +
+      '<div class="row wrap">' + u.btn('보정 고치기…', () => openFixDlg(g), 'sm', 'id="btnFixOpen"') + u.btn('보정 지우기', () => mutate(() => { C.FIX_KEYS.forEach(k => { sp[k] = 0; }); sp.fixRef = ''; }), 'sm') +
       (P.settings.fixRun ? u.btn('전체 프로그램으로 되돌리기', () => mutate(() => { P.settings.fixRun = false; }), 'sm') : u.btn(ico('i-save') + '보정 가공만 NC 로', () => { mutate(() => { P.settings.fixRun = true; }); toast('보정 가공 모드 — NC 에는 보정한 포켓의 정삭만 나갑니다. 원래 가공 뒤 원점을 다시 잡지 말고 실행하세요.', 'ok'); }, 'sm primary', 'id="btnFixRun"')) + '</div>';
     return h;
   }
@@ -18430,6 +18491,7 @@ DEALINGS IN THE SOFTWARE.
     }
     if (cur.any) body += '<div class="note info">지금 들어 있는 보정: <b>' + esc(C.pocketFixText(cur)) + '</b> ' + u.check(D.add, v => { D.add = v; re(); }, '여기에 더하기 (보정 가공을 이미 한 번 하고 다시 쟀을 때)') + '</div>';
     fin = {}; ['xp', 'xm', 'yp', 'ym', 'd', 'z'].forEach(k => { fin[k] = r4((D.add ? cur[k] : 0) + Math.max(0, res[k])); });
+    if (['xp', 'xm', 'yp', 'ym', 'd', 'z'].some(k => fin[k] > (C.FIX_MAX || 0.5) + 1e-9)) errs.push('더한 보정이 한 곳 ' + (C.FIX_MAX || 0.5) + 'mm 를 넘습니다. 잰 값을 다시 확인하세요 (보정 가공으로 고칠 수 있는 양을 넘음).'); // [V1 검토]
     txt = C.pocketFixText(Object.assign({}, fin, { any: true }));
     body += '<div class="fixres"><small>적용하면</small><b>' + (txt ? esc(txt) + ' mm 더 깎기' : '보정 없음') + '</b></div>';
     if (errs.length) body += '<div class="note error">' + errs.map(e => '✖ ' + esc(e)).join('<br>') + '</div>';
@@ -18439,7 +18501,7 @@ DEALINGS IN THE SOFTWARE.
     openDlg('치수 보정 · ' + g.name, build, u2 => u2.btn('취소', () => { S.fixD = null; closeDlg($('#dlg2')); }, '') +
       u2.btn('확인 — 적용', () => {
         if (errs.length) { beep(); toast('빨간 줄을 고쳐야 적용됩니다.', 'err'); return; }
-        mutate(() => { sp.fixXp = fin.xp; sp.fixXm = fin.xm; sp.fixYp = fin.yp; sp.fixYm = fin.ym; sp.fixD = fin.d; sp.fixZ = fin.z; });
+        mutate(() => { sp.fixXp = fin.xp; sp.fixXm = fin.xm; sp.fixYp = fin.yp; sp.fixYm = fin.ym; sp.fixD = fin.d; sp.fixZ = fin.z; sp.fixRef = txt ? C.pocketFixRef(g, machine(), P.stock) : ''; }); // [V1 검토] 지금 값 = 깎은 상태로 기록
         S.fixD = null; closeDlg($('#dlg2'));
         toast(txt ? '보정을 넣었습니다: ' + txt + 'mm 더 깎기. 이미 깎은 제품을 고치려면 [보정 가공만 NC 로]를 누르세요.' : '보정을 지웠습니다.', 'ok');
       }, 'primary', 'id="btnFixOk"' + (errs.length ? ' aria-disabled="true"' : '')), { second: true, narrow: true });

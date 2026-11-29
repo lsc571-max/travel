@@ -98,6 +98,8 @@
     const bottom = -(stock.sz + toNum(stock.under, 0));
     const tm = toolMap(machine);
     const drilled = new Map(); // 위치별 드릴 구멍 기록 (탭 기초 구멍 확인용)
+    // [V1 검토] 보정 가공 NC 는 '원래 프로그램으로 깎은 상태'를 이어받아야만 검증할 수 있다 (생소재 기준이면 하강 검사가 의미 없음 — 헬리컬 미지원 장비 등)
+    if (/\(CORRECTION RUN/.test(String(text)) && !ctx.carryIn) E(1, '보정 가공 NC 입니다 — 원래 프로그램으로 깎은 상태 없이(생소재 기준) 검증할 수 없습니다. 보정 가공 모드에서 다시 검증하세요.');
     const cuts = [], motions = []; // 절삭 이동 끝점(교차 비교) · 전체 이동(3D 시뮬레이션용)
     const regions = ctx.pockets || []; // 포켓 영역 (모델 데이터에서 계산, 과삭 검사)
     const zHome = toNum(ctx.settings && ctx.settings.initialZ, 50) + 50; // 원점 복귀 높이 (표시용)

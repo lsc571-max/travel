@@ -20,7 +20,7 @@ const pick = (R, a) => a[Math.floor(R() * a.length)];
 // V0.10 은 엔진을 바꾼 버전: 바뀐 엔진 파일이 아래 목록뿐인지 확인 (나머지는 V0.9 와 같아야 함)
 const CHANGED = ['engine/common.js', 'engine/project.js', 'ops/air-feed.js', 'ops/pocket-corner.js', 'ops/pocket.js', 'process/plan.js', 'process/pocket-wizard.js', 'process/mill-wizard.js', 'post/fanuc.js', 'verify/model.js', 'verify/nc-fanuc.js'];
 // [V1] V1 에서 더 바뀐 엔진 파일 (V1 변경 범위는 regression-v011.test.cjs 가 따로 확인)
-CHANGED.push('engine/geom.js', 'process/hole-wizard.js');
+CHANGED.push('engine/geom.js', 'process/hole-wizard.js', 'ops/chamfer.js');
 test('V0.10 엔진 변경 범위: 목록에 없는 엔진 파일은 V0.9 와 같음', { skip: !has && 'V0.9 폴더 없음' }, () => {
   const mods = JSON.parse(fs.readFileSync(path.join(NEW_DIR, 'modules.json'), 'utf8')), oldMods = JSON.parse(fs.readFileSync(path.join(OLD_DIR, 'modules.json'), 'utf8'));
   const added = mods.core.filter(f => !oldMods.core.includes(f));

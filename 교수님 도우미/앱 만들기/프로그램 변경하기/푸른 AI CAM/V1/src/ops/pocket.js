@@ -30,7 +30,7 @@
   const WEAR_MAX = 0.05, FIX_MAX = 0.5;
   // [V1] 모서리 k 의 R (k: 0 오른위, 1 왼위, 2 왼아래, 3 오른아래)
   const crk = (o, k) => Array.isArray(o.crs) && o.crs.length === 4 ? toNum(o.crs[k], 0) : toNum(o.cr, 0);
-  function normCrs(a) { if (!Array.isArray(a) || a.length !== 4) return null; const v = a.map(x => toNum(x, NaN)); return v.every(x => isFinite(x) && x >= 0 && x < 1e4) ? v.map(r3) : null; }
+  function normCrs(a) { if (!Array.isArray(a) || a.length !== 4) return null; const v = a.map(x => toNum(x, NaN)); return v.every(x => isFinite(x) && x < 1e4) ? v.map(x => r3(Math.max(0, x))) : null; } // [V1 검토] 음수 R 은 0 (예전엔 모서리별 R 전체가 조용히 사라짐)
   // [V1] 면별 보정으로 옮긴 포켓 중심
   const shiftC = (pk, c) => { const ox = toNum(pk && pk.ox, 0), oy = toNum(pk && pk.oy, 0); return ox || oy ? { x: c.x + ox, y: c.y + oy } : c; };
   // [V0.5] 단계별 추가 매개변수
@@ -207,7 +207,8 @@
     }
     const A = pk.w / 2 - rt - aw, B = pk.h / 2 - rt - aw;
     if (!(A > 1e-6 && B > 1e-6)) return null;
-    const each = Array.isArray(pk.crs) && pk.crs.length === 4, rc0 = Math.max(0, toNum(pk.cr, 0) - rt - aw), rcs = each ? [0, 1, 2, 3].map(k => Math.max(0, crk(pk, k) - rt - aw)) : null, M = Math.min(A, B);
+    const sn = v => (aw < 0 && v < 0.005 ? 0 : v); // [V1 검토] 마모 보정(벽을 바깥으로)으로 R≈공구 반경일 때 0.001mm 짜리 원호가 생겨 NC 가 막히던 것 → 0 (모서리 쪽 덜 깎임 ≤0.005, 안전 쪽)
+    const each = Array.isArray(pk.crs) && pk.crs.length === 4, rc0 = sn(Math.max(0, toNum(pk.cr, 0) - rt - aw)), rcs = each ? [0, 1, 2, 3].map(k => sn(Math.max(0, crk(pk, k) - rt - aw))) : null, M = Math.min(A, B);
     const n = Math.max(1, Math.ceil(M / so - 1e-9)), sp = M / n, out = [];
     for (let i = 0; i < n; i++) { const d = i * sp, a = A - d, b = B - d, cap = v => Math.min(Math.max(0, v - d), Math.min(a, b)); out.push({ type: 'rect', a, b, r: each ? rcs.map(cap) : cap(rc0) }); } // [V1] 모서리별 R 이면 r 이 4개
     const inner = out[out.length - 1];
@@ -397,7 +398,7 @@
     if (!(wear >= 0 && wear <= WEAR_MAX + EPS)) add('error', 9, on + ': 마모 보정은 0~' + WEAR_MAX + 'mm 여야 합니다 (현재 ' + op.wear + ').');
     else if (wear > 0 && kind !== 'wall') add('error', 9, on + ': 마모 보정(아래쪽 더 깎기)은 측벽 정삭 공정에만 씁니다.');
     else if (wear > 0 && hasProf(op)) add('error', 9, on + ': 구배·R 이 있는 측벽에는 마모 보정을 쓰지 않습니다.');
-    else if (wear > 0) add('info', 9, on + ': 마모 보정 — 측벽을 단으로 나눠 아래로 갈수록 조금씩 더 깎습니다 (맨 아래 ' + r3(wear) + 'mm 더). 도면 공차 안인지 확인하세요.');
+    else if (wear > 0) add('info', 9, on + ': 마모 보정 — 측벽을 단으로 나눠 아래로 갈수록 벽을 조금씩 더 바깥으로 깎습니다 (맨 아래 ' + r3(wear) + 'mm). 공구 옆면이 위쪽도 지나가므로 닳지 않은 공구라면 벽 전체가 최대 ' + r3(wear) + 'mm 커질 수 있습니다 — 도면 공차 안인지 확인하세요.');
     // [V1] 면별 보정으로 옮긴 중심 (한 면 최대 0.5mm → 중심 이동 0.25mm 이내)
     if (Math.abs(toNum(op.ox, 0)) > FIX_MAX / 2 + EPS || Math.abs(toNum(op.oy, 0)) > FIX_MAX / 2 + EPS) add('error', 9, on + ': 면별 보정이 너무 큽니다 (한 면에 ' + FIX_MAX + 'mm 이하).');
     if (op.fixRun) add('info', 9, on + ': 보정 가공 — 원래 치수로 이미 깎인 포켓을 다시 깎습니다 (가공 뒤 원점을 다시 잡지 말 것).');
@@ -432,7 +433,7 @@
       if (op.thru && Rf > 0) add('warn', 5, on + ': 관통 포켓에는 바닥 R 이 의미가 없습니다.');
       if (kind === 'profile') add('info', 9, on + ': 측벽 형상은 평 엔드밀로 ' + ps + 'mm 계단씩 깎습니다 (곡면은 계단 근사). 구배 ' + dr + '° · 입구 R' + Rt + ' · 바닥 R' + Rf + ', 가장 안쪽 ' + r3(ins) + 'mm');
     } else if (kind === 'profile') add('error', 5, on + ': 구배·입구 R·바닥 R 이 모두 0 이라 측벽 형상 정삭이 필요 없습니다.');
-    if (op.entry === 'drill') {
+    if (op.entry === 'drill' && !op.fixRun) { // [V1 검토] 보정 가공은 이미 뚫린 포켓 안으로 들어가므로 선가공 구멍을 다시 요구하지 않음 (검증은 깎인 상태를 이어받아 확인)
       // 선가공 구멍: 같은 그룹의 앞 공정 중 진입점에 뚫는 드릴 (지름 ≥ 엔드밀 50%, 끝이 첫 단계 바닥까지)
       const ex = op.shape === 'poly' ? toNum(op.ex, 0) : toNum(op.ox, 0), ey = op.shape === 'poly' ? toNum(op.ey, 0) : toNum(op.oy, 0), zNeed = sg.levels.filter(L => !L.wall).reduce((m, L) => Math.min(m, L.z), 0);
       const tmap = P.toolMap(machine);

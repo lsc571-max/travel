@@ -56,11 +56,25 @@
     return { sx: first[0], sy: first[1], moves: B.M };
   }
   // 검증기용 허용 영역: 코너마다 공구 지름 원, 바닥 = 포켓 바닥 − extra
+  // [V1 검토] 나선: 원 대신 '나선 원(중심 c, 반경 rh) + 코너 자리 q' 를 감싼 볼록 영역을 공구 반경만큼 넓힌 것.
+  //   → 벽 쪽으로는 수직 찍기 원보다 넓어지지 않는다 (예전에는 지름을 5·rh 키워서 바깥으로 1.5mm 더 파도 통과했음).
+  function hull(pts) {
+    const a = pts.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]), cr = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+    const lo = [], up = [];
+    a.forEach(p => { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+    a.slice().reverse().forEach(p => { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); });
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
   function regions(o, h, st, tool) {
     if (!tool || !(tool.dia > 0)) return [];
-    const floorZ = -depthOf(o, st);
-    const sp = toNum(o.how, 0) === 1 ? 5 * helixR(tool) : 0; // [V1] 나선의 공구 중심은 수직 하강 자리에서 (1+√2)·rh 안에 있음
-    return centers(o, tool).map(q => ({ shape: 'circle', cx: r3(h.x + q[0]), cy: r3(h.y + q[1]), w: 0, h: 0, cr: 0, dia: r3(tool.dia + 0.02 + sp), floorZ, corner: true }));
+    const floorZ = -depthOf(o, st), R = tool.dia / 2 + 0.01;
+    if (toNum(o.how, 0) !== 1) return centers(o, tool).map(q => ({ shape: 'circle', cx: r3(h.x + q[0]), cy: r3(h.y + q[1]), w: 0, h: 0, cr: 0, dia: r3(tool.dia + 0.02), floorZ, corner: true }));
+    const N = 72, k = 1 / Math.cos(Math.PI / N); // 원에 외접하는 다각형 (안쪽으로 줄어 정상 경로가 막히지 않게)
+    const ring = (cx, cy, rr) => { const out = []; for (let i = 0; i < N; i++) { const a = 2 * Math.PI * i / N; out.push([cx + rr * k * Math.cos(a), cy + rr * k * Math.sin(a)]); } return out; };
+    return centers(o, tool).map(q => {
+      const hc = helixC(o, tool, q), cx = h.x + hc.c[0], cy = h.y + hc.c[1], qx = h.x + q[0], qy = h.y + q[1];
+      return { kind: 'area', outer: hull(ring(cx, cy, hc.rh + R).concat(ring(qx, qy, R))), islands: [], floorZ, corner: true };
+    });
   }
   function validate(ctx) {
     const { op, oi, ops, tool, d, on, add } = ctx;

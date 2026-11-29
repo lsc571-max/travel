@@ -74,6 +74,11 @@
         const plan0 = P.planHoleSpec(g.spec, machine, st, project.settings && project.settings.fixRun ? { fixRun: true } : undefined); // [V1] 보정 가공 모드는 보정 공정과 비교
         if (g.holes.length) plan0.missing.forEach(mm => add('error', 4, gname + ' ' + (g.spec.kind === 'tap' ? '탭' : '구멍') + ' 가공에 필요한 ' + (mm.type === 'tap' ? '탭 M' + mm.dia + '×' + mm.pitch : mm.type === 'center' ? '센터 드릴' : '드릴 Ø' + mm.dia) + ' 이(가) 장비에 없어 공정이 완성되지 않았습니다.', { gid: g.id }));
         if (g.holes.length) (plan0.notes || []).filter(n => n.block).forEach(n => add('error', 9, gname + ' ' + n.msg, { gid: g.id })); // [V1] 면별 보정·마모 보정 값 오류는 NC 차단
+        // [V1 검토] 보정 가공: 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재)이 바뀌었으면 차단 — 이어받는 '깎인 상태'가 실제와 다름
+        if (project.settings && project.settings.fixRun && g.spec.kind === 'pocket' && P.pocketFixRef && P.pocketFix(P.normalizePocketSpec(g.spec)).any) {
+          if (!g.spec.fixRef) add('error', 11, gname + ' 보정값을 넣을 때의 원래 값 기록이 없습니다. [잰 값으로 치수 보정] 창에서 보정을 다시 적용해 주세요.', { gid: g.id });
+          else if (g.spec.fixRef !== P.pocketFixRef(g, machine, st)) add('error', 11, gname + ' 보정값을 넣은 뒤 이 포켓의 다른 값(크기·깊이·R·위치·공구·소재 등)이 바뀌었습니다. 보정 가공은 원래 프로그램으로 깎은 상태를 이어받으므로, 값을 되돌리거나 — 바뀐 값으로 다시 깎았다면 — 다시 잰 뒤 보정을 다시 적용해 주세요.', { gid: g.id });
+        }
         // 공정 내용까지 비교 (되돌리기·장비 변경 뒤 오래된 공정이 남는 것 방지)
         const sig = o => { const def = P.OPS.get(o.type); return [o.type, o.toolNo, P.r3(+o.depth), o.depthMode, !!o.thru, P.r3(+o.brk), P.r3(+o.q), P.r3(+o.r), P.r3(+o.dwell), !!o.auto].concat(def && def.params ? Object.keys(def.params).map(k => typeof def.params[k] === 'number' ? P.r3(+o[k]) : JSON.stringify(o[k] === undefined ? null : o[k])) : []).join('|'); }; // [V0.4·V0.5] 밀링 매개변수(형상 포함) 모두 비교
         if (g.holes.length && (g.ops.length !== plan0.ops.length || g.ops.some((o, k) => sig(o) !== sig(plan0.ops[k])))) add('error', 11, gname + ' 간편 입력과 공정 목록이 일치하지 않습니다 (설정 변경 후 갱신되지 않음). 가공 방법을 다시 선택하거나 값을 다시 입력하세요.', { gid: g.id });
@@ -246,6 +251,11 @@
     if (set.airFeed && set.restart) add('warn', 11, '[이미 깎인 곳은 빠르게 지나가기]와 [재시작 블록]을 함께 켰습니다. 재시작 블록으로 중간부터 실행할 때는 앞 공정이 모두 끝난 상태여야 합니다 — 앞 공정을 건너뛰면 빠른 이송으로 소재에 닿을 수 있습니다.');
     if (set.airFeed && set.firstRun) add('info', 11, '첫 가공 모드에서는 [이미 깎인 곳은 빠르게 지나가기]를 적용하지 않습니다 (이송을 낮춰 확인하는 모드).');
     // [V0.10] 모따기 따라가기 안내: 포켓·윤곽과 같은 자리에 있는데 따로 입력한 모따기 / 따라가던 가공이 없어진 모따기
+    // [V1 검토] 따라가는 모따기의 모양이 따라가는 가공과 다르면 차단 (화면은 고칠 때마다 맞추지만, 파일·외부 입력은 어긋날 수 있음 → 모따기 공구가 윗면을 파고듦)
+    if (P.syncFollow) {
+      const pc = { groups: P.clone(project.groups) };
+      if (P.syncFollow(pc) > 0) pc.groups.forEach((g2, i) => { const g = project.groups[i]; if (JSON.stringify(g2.spec) !== JSON.stringify(g.spec) || JSON.stringify(g2.holes.map(h => [h.x, h.y])) !== JSON.stringify(g.holes.map(h => [h.x, h.y]))) add('error', 5, '[' + g.name + '] 모따기 모양·위치가 따라가는 가공과 다릅니다 (모따기 공구가 윗면을 파고들 수 있음). 값을 하나 고치면 자동으로 다시 맞춰집니다.'); });
+    }
     if (P.followCandidate) project.groups.forEach(g => {
       const sp = g.spec; if (!sp || sp.kind !== 'chamfer') return;
       if (sp.follow && !P.followTarget(project, g)) { issues.push({ level: 'info', cat: 5, msg: '[' + g.name + '] 따라가던 가공이 없어져 지금 모양 그대로 둡니다. 다른 가공을 따라가게 하거나 직접 입력으로 바꿔 주세요.', ref: { gid: g.id }, advice: { kind: 'followLost', gid: g.id } }); return; }

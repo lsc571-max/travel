@@ -1564,6 +1564,9 @@ function serve() {
     await dep.fill('6.5mm'); await dep.press('Tab'); await sleep(300);
     const d3 = await W(() => ({ v: window.__PCAM_UI__.P.groups[1].spec.depth, toast: [...document.querySelectorAll('.toast')].map(t => t.textContent).join('|') }));
     ok('[V1] 숫자 칸: "6,5" → 6.5 (예전엔 65), 휠·↑ 로 값이 바뀌지 않음, 글자가 섞이면 받지 않음', depInfo.type === 'text' && /깊이/.test(depInfo.label) && d1 === 6.5 && d2 === 6.5 && d3.v === 6.5 && /숫자/.test(d3.toast), JSON.stringify([depInfo, d1, d2, d3]));
+    await dep.fill('1,000'); await dep.press('Tab'); await sleep(300);
+    const d4 = await W(() => window.__PCAM_UI__.P.groups[1].spec.depth);
+    ok('[V1 검토] 숫자 칸: "1,000"(천 단위인지 소수인지 모름)은 1 로 읽지 않고 받지 않음', d4 === 6.5, String(d4));
     await dep.fill('6'); await dep.press('Tab'); await sleep(300);
     // 모서리별 R
     await pv.locator('#rightBody label.chk:has-text("모서리마다 R 다르게")').click(); await sleep(300);
@@ -1577,7 +1580,7 @@ function serve() {
     await pv.click('#rightBody [data-wear="0.02"]'); await sleep(400);
     await pv.click('#rightBody [data-forder="wall"]'); await sleep(500);
     const c3 = await W(() => { const u = window.__PCAM_UI__, g = u.P.groups[1], L = u.S.nc.text.split('\n'), i0 = L.findIndex(l => /POCKET CORNER/.test(l)); return { ops: g.ops.map(o => o.type), how: (g.ops.find(o => o.type === 'pocketCorner') || {}).how, wear: (g.ops.find(o => o.type === 'pocketWall') || {}).wear, helix: i0 < 0 ? 0 : L.slice(i0).filter(l => /^G03 .*Z-/.test(l)).length, errs: u.S.V.issues.filter(i => i.level === 'error').length, verr: u.S.nc.verify.errors.length, on: [...document.querySelectorAll('#rightBody .picb.on')].map(b => b.dataset.corner).join() }; });
-    ok('[V1] 그림 단추 [엔드밀 돌면서 파기] + 마모 0.02 + [측벽 먼저]: 공정 황삭→측벽→바닥→코너(나선), NC 에 G03 나선 하강, 검증 통과', c3.ops.join() === 'pocketRough,pocketWall,pocketFloor,pocketCorner' && c3.how === 1 && c3.wear === 0.02 && c3.helix > 8 && c3.errs === 0 && c3.verr === 0 && c3.on === 'helix', JSON.stringify(c3));
+    ok('[V1] 그림 단추 [엔드밀 돌면서 파기] + 마모 0.02 + [측벽 먼저]: [V1 검토] 마모 보정을 켜면 바닥 먼저 → 공정 황삭→바닥→측벽→코너(나선), NC 에 G03 나선 하강, 검증 통과', c3.ops.join() === 'pocketRough,pocketFloor,pocketWall,pocketCorner' && c3.how === 1 && c3.wear === 0.02 && c3.helix > 8 && c3.errs === 0 && c3.verr === 0 && c3.on === 'helix', JSON.stringify(c3));
     // 마모 보정 단위 실수: 0.2 → 차단 + [0.02 로 바꾸기]
     const wIn = pv.locator('#rightBody .wearbox input.numin'); await wIn.fill('0.2'); await wIn.press('Tab'); await sleep(400);
     const w2 = await W(() => ({ ds: window.__PCAM_UI__.downloadState(), note: (document.querySelector('#rightBody .wearbox .note.error') || {}).textContent || '' }));
@@ -1614,6 +1617,21 @@ function serve() {
     // 생소재에서 보정 NC 를 검증하면 차단됨 (이어받은 상태가 있어야만 통과) — 안전 확인
     const raw = await W(() => { const u = window.__PCAM_UI__, C = window.PCAM, m = u.DB.machines.find(x => x.id === u.P.machineId); const v = C.verifyNC(u.S.nc.text, { stock: u.P.stock, machine: m, clamps: u.P.clamps, settings: u.P.settings, pockets: C.pocketRegions(u.P, m) }); return v.errors.length; });
     ok('[V1] 보정 가공 NC 를 생소재 기준으로 검증하면 차단 (원래 가공 상태를 이어받아야만 통과)', raw > 0, String(raw));
+    // [V1 검토] 보정값을 넣은 뒤 다른 값(깊이)을 바꾸면 보정 가공 NC 차단 + 안내, 되돌리면 다시 통과
+    const dep0 = await W(() => window.__PCAM_UI__.P.groups[1].spec.depth);
+    await W(() => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups[1].spec.depth = 7; }); }); await sleep(700);
+    const st1 = await W(() => { const u = window.__PCAM_UI__, ds = u.downloadState(); return { ok: ds.ok, err: u.S.V.issues.some(i => i.level === 'error' && /다른 값.*바뀌었습니다/.test(i.msg)), note: !!document.querySelector('#rightBody [data-sec="fixstale"]') }; });
+    await W(d => { const u = window.__PCAM_UI__; u.mutate(() => { u.P.groups[1].spec.depth = d; }); }, dep0); await sleep(700);
+    const st2 = await W(() => { const u = window.__PCAM_UI__; return { ok: u.downloadState().ok, note: !!document.querySelector('#rightBody [data-sec="fixstale"]') }; });
+    ok('[V1 검토] 보정을 넣은 뒤 깊이를 바꾸면 보정 가공 NC 차단 + 빨간 안내, 되돌리면 다시 통과', !st1.ok && st1.err && st1.note && st2.ok && !st2.note, JSON.stringify([st1, st2]));
+    // [V1 검토] '여기에 더하기' 합이 0.5 를 넘으면 창에서 바로 오류
+    await pv.click('#btnFixOpen'); await sleep(400);
+    await pv.click('#dlg2 [data-fixmode="direct"]'); await sleep(300);
+    await pv.locator('#dlg2 input[data-fix="xp"]').fill('0.49'); await pv.locator('#dlg2 input[data-fix="xp"]').press('Tab'); await sleep(300);
+    await pv.locator('#dlg2 .note.info input[type="checkbox"]').check(); await sleep(300);
+    const sum = await W(() => ({ err: [...document.querySelectorAll('#dlg2 .note.error')].map(n => n.textContent).join('|'), dis: document.querySelector('#btnFixOk').getAttribute('aria-disabled') }));
+    await W(() => { window.__PCAM_UI__.S.fixD = null; const d = document.querySelector('#dlg2'); if (d && d.open) d.close(); }); await sleep(200);
+    ok('[V1 검토] 치수 보정 창: [여기에 더하기] 합이 한 곳 0.5mm 를 넘으면 오류·적용 막힘', /0\.5mm 를 넘습니다/.test(sum.err) && sum.dis === 'true', JSON.stringify(sum));
     await pv.click('#btnFixOff'); await sleep(600);
     const off = await W(() => { const u = window.__PCAM_UI__; return { mode: u.P.settings.fixRun, rough: /POCKET ROUGH/.test(u.S.nc.text), corr: /CORRECTION RUN/.test(u.S.nc.text) }; });
     ok('[V1] [보정 가공 모드 끄기]: 다시 전체 프로그램 (보정값은 반영된 채)', !off.mode && off.rough && !off.corr, JSON.stringify(off));
